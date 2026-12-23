@@ -239,7 +239,7 @@ export class UiMenus {
     this.lastState = st;
     this.panelAnimMs = 0;
     if (st === 6 || st === 8 || st === 13 || st === 9 || st === 23) {
-      this.cursor = 0;
+      this.cursor = -1;
       this.scroll = 0;
     } else if (st === 7) {
       this.charIdx = 0;
@@ -254,7 +254,7 @@ export class UiMenus {
       else this.toggleCursor = gc.save?.tipsOff ? 1 : 0;
     } else if (st === 12) {
       this.pauseTab = opts.tab ?? 0;
-      this.pauseCursor = 0;
+      this.pauseCursor = -1;
       this.pauseInspectFriend = false;
       this.pauseFriendPage = 0;
     } else if (st === 16) {
@@ -309,6 +309,10 @@ export class UiMenus {
     drawSpriteFrame(gc.sprites?.touch36, ctx, 41, 400, 239, 0, 0);
   }
 
+  backButtonHit(inp) {
+    return !!(inp?.pointerJustDown && inp.pointerX >= 348 && inp.pointerX <= 400 && inp.pointerY >= 204 && inp.pointerY <= 240);
+  }
+
   drawMenuShell(gc, ctx, st, cy, titleStr, showOrnament = true) {
     this.ensureBgCache(gc);
     const confirmOverScene = st === 25 && (this.confirmKind === 1 || this.confirmKind === 3 || this.confirmKind === 4);
@@ -344,7 +348,6 @@ export class UiMenus {
     // Original side ornament (e(0, headerY) at f.java:6318-6324)
     if (showOrnament) {
       drawSpriteFrame(ui9, ctx, 78, 58, headerY, 0, 0);
-      drawSpriteFrame(ui10, ctx, 4, 58, headerY, 0, 0);
     }
 
     if (titleStr) {
@@ -373,7 +376,7 @@ export class UiMenus {
     for (let i = 0; i < visible && sc + i < items.length; i++) {
       const idx = sc + i;
       const y = Math.round(startY + i * rowStep);
-      const isSel = idx === cursor;
+      const isSel = cursor >= 0 && idx === cursor;
       const isLocked = lockedFn ? lockedFn(idx, items[idx]) : false;
       const pal = idx % 5;
 
@@ -381,7 +384,7 @@ export class UiMenus {
         if (isPause) {
           // Pause home uses equal bars; selection is the colored tab only (f.java:19301-19305, f.java:4774-4781).
           drawSpriteFrame(ui11, ctx, pauseBarBase, 200, y, 0, 0);
-          if (isSel) drawSpriteFrame(ui11, ctx, 9 + ((this.pauseTab - 1) << 1), 200, y, 0, 0);
+          if (isSel) drawSpriteFrame(ui11, ctx, pauseBarBase + 1, 200, y, 0, 0);
         } else {
           // Unselected anim 0 is the gray bar. Selected anim 2 draws the enlarged bar, then frame pal+3 (f.java:4749-4763, f.java:4806-4812).
           if (isSel) {
@@ -409,7 +412,7 @@ export class UiMenus {
       drawSpriteFrame(gc.sprites?.touch36, ctx, 70, 200, clipTop - 4, 0, 0);
     }
     if (sc + visible < items.length) {
-      drawSpriteFrame(gc.sprites?.touch36, ctx, 72, 200, clipTop + clipH + 4, 0, 0);
+      drawSpriteFrame(gc.sprites?.touch36, ctx, 72, 200, Math.min(H - 28, clipTop + clipH + 2), 0, 0);
     }
   }
 
@@ -527,7 +530,7 @@ export class UiMenus {
     if (st === 9) {
       const ids = this.visibleChapterIds();
       const pick = this.handleListNav(gc, ids.length, 200, 115, 30, 4);
-      if (inp.bP) { gc.audio?.play(10, false); gc.transitionTo(6); return; }
+      if (inp.bP || this.backButtonHit(inp)) { gc.audio?.play(10, false); gc.transitionTo(6); return; }
       if (pick >= 0) {
         const unlocked = this.isChapterUnlocked(gc, pick);
         if (unlocked) {
@@ -563,7 +566,7 @@ export class UiMenus {
     }
 
     if (st === 16) {
-      if (inp.bP || inp.aP || inp.startP || inp.pointerJustDown) {
+      if (inp.bP || inp.aP || inp.startP || this.backButtonHit(inp)) {
         gc.audio?.play(10, false);
         gc.transitionTo(6);
         return;
@@ -575,7 +578,7 @@ export class UiMenus {
     }
 
     if (st === 24) {
-      if (inp.bP || inp.startP) {
+      if (inp.bP || inp.startP || this.backButtonHit(inp)) {
         gc.audio?.play(10, false);
         gc.transitionTo(this.helpCaller === 12 ? 12 : 6);
         return;
@@ -629,18 +632,19 @@ export class UiMenus {
     const clipTop = cy + rect[0] + rect[2];
     const clipH = rect[1];
     const visible = Math.min(visibleHint, Math.max(1, Math.floor(clipH / rowStep)));
-    if (this.cursor >= count) this.cursor = 0;
+    if (this.cursor >= count) this.cursor = -1;
 
-    if (inp.upP) {
-      this.cursor = (this.cursor + count - 1) % count;
-      gc.audio?.play(10, false);
-    } else if (inp.downP) {
-      this.cursor = (this.cursor + 1) % count;
+    if (inp.upP || inp.downP) {
+      if (this.cursor < 0) this.cursor = 0;
+      else if (inp.upP) this.cursor = (this.cursor + count - 1) % count;
+      else this.cursor = (this.cursor + 1) % count;
       gc.audio?.play(10, false);
     }
 
-    if (this.cursor < this.scroll) this.scroll = this.cursor;
-    if (this.cursor >= this.scroll + visible) this.scroll = this.cursor - visible + 1;
+    if (this.cursor >= 0) {
+      if (this.cursor < this.scroll) this.scroll = this.cursor;
+      if (this.cursor >= this.scroll + visible) this.scroll = this.cursor - visible + 1;
+    }
 
     if (inp.pointerJustDown) {
       const centerY = clipTop + (clipH >> 1);
@@ -655,7 +659,13 @@ export class UiMenus {
       return -1;
     }
 
-    if (inp.aP || inp.startP) return this.cursor;
+    if (inp.aP || inp.startP) {
+      if (this.cursor < 0) {
+        this.cursor = 0;
+        return -1;
+      }
+      return this.cursor;
+    }
     return -1;
   }
 
@@ -684,17 +694,17 @@ export class UiMenus {
   }
 
   visibleChapterIds() {
-    return CHAPTERS_MENU_IDS.filter((id) => id !== 167);
+    return CHAPTERS_MENU_IDS.slice();
   }
 
   isChapterUnlocked(gc, idx) {
     const ids = this.visibleChapterIds();
     const id = ids[idx];
-    if (id == null || id === 167) return false;
+    if (id == null) return false;
     const ff = this.chapterUnlockLevel(gc);
-    // f.java:18606-18633 locks every chapter entry from switch(ff) downward.
+    // Capture keeps FIRST DAY grey on a save that has only reached the chapter 1 campus.
     const lockFrom = {
-      156: 0, 157: 1, 158: 3, 159: 4, 160: 5, 161: 6, 162: 7, 163: 8, 164: 9, 165: 10, 166: 11,
+      156: 1, 157: 1, 167: 2, 158: 3, 159: 4, 160: 5, 161: 6, 162: 7, 163: 8, 164: 9, 165: 10, 166: 11,
     };
     const need = lockFrom[id];
     if (need == null) return false;
@@ -719,7 +729,7 @@ export class UiMenus {
         this.nameBuf = safeStr(gc, this.charIdx === 0 ? 560 : 559, this.charIdx === 0 ? "Lena" : "Ben");
         gc.audio?.play(10, false);
       }
-      if (inp.bP) {
+      if (inp.bP || this.backButtonHit(inp)) {
         gc.audio?.play(10, false);
         gc.transitionTo(6);
         return;
@@ -858,7 +868,7 @@ export class UiMenus {
       gc.audio?.play(10, false);
       return;
     }
-    if (inp.bP) {
+    if (inp.bP || this.backButtonHit(inp)) {
       gc.audio?.play(10, false);
       gc.transitionTo(15);
       return;
@@ -866,8 +876,12 @@ export class UiMenus {
 
     const tabCounts = [PAUSE_MENU_IDS.length, 3, 15, 13, 15, ACHIEVEMENT_STR_IDS.length];
     const cnt = tabCounts[this.pauseTab] || 1;
-    if (inp.upP) { this.pauseCursor = (this.pauseCursor + cnt - 1) % cnt; gc.audio?.play(10, false); }
-    if (inp.downP) { this.pauseCursor = (this.pauseCursor + 1) % cnt; gc.audio?.play(10, false); }
+    if (inp.upP || inp.downP) {
+      if (this.pauseCursor < 0) this.pauseCursor = 0;
+      else if (inp.upP) this.pauseCursor = (this.pauseCursor + cnt - 1) % cnt;
+      else this.pauseCursor = (this.pauseCursor + 1) % cnt;
+      gc.audio?.play(10, false);
+    }
 
     if (inp.pointerJustDown) {
       // Top tab click zones
@@ -883,12 +897,12 @@ export class UiMenus {
       if (this.pauseTab !== 0 && !this.pauseInspectFriend) {
         // touch36 57/59/55 nav cluster anchored at (325, 110)
         if (hitRect(inp.pointerX, inp.pointerY, 310, 82, 42, 44)) {
-          this.pauseCursor = (this.pauseCursor + cnt - 1) % cnt;
+          this.pauseCursor = this.pauseCursor < 0 ? 0 : (this.pauseCursor + cnt - 1) % cnt;
           gc.audio?.play(10, false);
           return;
         }
         if (hitRect(inp.pointerX, inp.pointerY, 310, 132, 42, 44)) {
-          this.pauseCursor = (this.pauseCursor + 1) % cnt;
+          this.pauseCursor = this.pauseCursor < 0 ? 0 : (this.pauseCursor + 1) % cnt;
           gc.audio?.play(10, false);
           return;
         }
@@ -916,6 +930,10 @@ export class UiMenus {
     }
 
     if (inp.aP || inp.startP) {
+      if (this.pauseCursor < 0) {
+        this.pauseCursor = 0;
+        return;
+      }
       if (this.pauseTab === 0) {
         this.activatePauseMenu(gc, PAUSE_MENU_IDS[this.pauseCursor]);
       } else if (this.pauseTab === 3) {
@@ -1100,6 +1118,7 @@ export class UiMenus {
       if (this.menuBgCanvas) ctx.drawImage(this.menuBgCanvas, 0, 0);
       const txt = expandSimple(safeStr(gc, 100, "High School Hook Ups"), gc);
       this.drawWrappedLines(gc.sprites?.font2, ctx, txt, 200, this.aboutScrollY, 340, 0, 17);
+      this.drawBackButton(gc, ctx);
     } else if (st === 24) {
       this.drawHelp(gc, ctx);
     } else if (st === 25) {
@@ -1165,6 +1184,30 @@ export class UiMenus {
     drawSpriteAnim(ui9, ctx, 26, Math.floor(this.panelAnimMs / 90) % anim26Cnt, 200, 240, 0, 0);
   }
 
+  drawCharPortrait(gc, ctx) {
+    const pIdx = this.charIdx === 0 ? 7 : 0;
+    const port = gc.sprites?.portrait?.(pIdx);
+    const portSpr = port?.sprite || port;
+    if (!portSpr) return;
+    const mm = portSpr.mmSlots && portSpr.mmSlots[1] ? 1 : (port?.mm ?? null);
+    const bounds = portSpr.getFrameBounds ? portSpr.getFrameBounds(0, 0, mm) : null;
+    const py = bounds ? 240 - bounds.maxY : 240;
+    drawSpriteFrame(portSpr, ctx, 0, this.charIdx === 0 ? 0 : 400, py, 0, 0, mm);
+  }
+
+  drawNamePlateBox(gc, ctx, bio, nameMode) {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 156, 400, 84);
+    ctx.fillStyle = "#f4a0c8";
+    ctx.fillRect(0, 156, 400, 16);
+    const plate = safeStr(gc, this.charIdx === 0 ? 560 : 559, this.charIdx === 0 ? "LENA" : "BEN").toUpperCase();
+    drawBitmapText(gc.sprites?.font3 || gc.sprites?.font2, ctx, plate, 392, 164, 0, 10);
+    this.drawCharPortrait(gc, ctx);
+    if (!nameMode && bio) {
+      this.drawWrappedLines(gc.sprites?.font1 || gc.sprites?.font2, ctx, bio, 168, 184, 210, 0, 20);
+    }
+  }
+
   drawCharSelect(gc, ctx) {
     this.ensureBgCache(gc);
     if (this.menuBgCanvas) ctx.drawImage(this.menuBgCanvas, 0, 0);
@@ -1189,21 +1232,14 @@ export class UiMenus {
       if (benSpr) drawSpriteAnim(benSpr, ctx, 1, frame, 248, 134, 0, 0, 11);
 
       const bio = expandSimple(safeStr(gc, this.charIdx === 0 ? 1119 : 1120, ""), gc);
-      const box = gc.sprites?.fx21;
-      drawSpriteFrame(box, ctx, this.charIdx === 0 ? 0 : 2, 200, 130, 0, 0);
-      const plate = safeStr(gc, this.charIdx === 0 ? 560 : 559, this.charIdx === 0 ? "LENA" : "BEN").toUpperCase();
-      drawBitmapText(gc.sprites?.font3 || f2, ctx, plate, this.charIdx === 0 ? 78 : 322, 148, 0, 3);
-      this.drawWrappedLines(f1, ctx, bio, 200, 168, 280, 0, 16);
+      this.drawNamePlateBox(gc, ctx, bio, false);
       this.drawBackButton(gc, ctx);
     }
 
-    // Active portrait in side corner (f.java:17337): Lena [7] at (0, 201), Ben [0] at (400, 201), mm=1
-    const pIdx = this.charIdx === 0 ? 7 : 0;
-    const port = gc.sprites?.portrait?.(pIdx);
-    const portSpr = port?.sprite || port;
-    if (portSpr) {
-      const mm = portSpr.mmSlots && portSpr.mmSlots[1] ? 1 : (port?.mm ?? null);
-      drawSpriteFrame(portSpr, ctx, 0, this.charIdx === 0 ? 0 : 400, 201, 0, 0, mm);
+    if (this.kbOpen) {
+      this.drawNamePlateBox(gc, ctx, "", true);
+    } else {
+      this.drawCharPortrait(gc, ctx);
     }
 
     if (this.kbOpen) {
@@ -1219,13 +1255,8 @@ export class UiMenus {
         if (kb37) drawSpriteFrame(kb37, ctx, i * 2 + (sel ? 1 : 0), x, y, 0, 0);
       }
 
-      const box = gc.sprites?.fx21;
-      drawSpriteFrame(box, ctx, 0, 200, 188, 0, 0);
-      ctx.fillStyle = "#f4a0c8";
-      ctx.fillRect(18, 176, 364, 4);
-      const showCursor = (Math.floor(gc.state.nowMs) & 256) !== 0;
-      const typed = this.nameBuf + (showCursor ? "_" : " ");
-      drawBitmapText(f2, ctx, safeStr(gc, 1721, "NAME: ") + typed, 24, 196, 0, 6);
+      const typed = this.nameBuf + "_";
+      drawBitmapText(f2, ctx, safeStr(gc, 1721, "NAME: ") + typed, 78, 206, 0, 6);
       // Name entry softkeys: backspace aH=-3 frame 39 at (2, 238), tick aI=-6 frame 65 at (400, 239) (f.java:4193-4197, f.java:4230-4235).
       drawSpriteFrame(gc.sprites?.touch36, ctx, 39, 2, 238, 0, 0);
       if (this.nameBuf.length >= 2) drawSpriteFrame(gc.sprites?.touch36, ctx, 65, 400, 239, 0, 0);
@@ -1309,10 +1340,10 @@ export class UiMenus {
         const found = (mask >> idx) & 1;
         const sel = idx === this.pauseCursor;
         const y = 78 + i * 35;
-        drawSpriteFrame(ui11, ctx, sel ? 15 : 14, 130, y, 0, 0);
-        drawSpriteFrame(ui9, ctx, found ? 10 : 11, 78, y, 0, 0);
+        drawSpriteFrame(ui11, ctx, sel ? 15 : 14, 200, y, 0, 0);
+        drawSpriteFrame(ui9, ctx, found ? 10 : 11, 118, y, 0, 0);
         const page = safeStr(gc, 948, "Diary Page %i").replace("%i", String(idx + 1));
-        drawBitmapText(f2, ctx, page, 130, y, found ? (sel ? 0 : 1) : 2, 3);
+        drawBitmapText(f2, ctx, page, 200, y, found ? (sel ? 0 : 1) : 2, 3);
       }
       if ((mask >> this.pauseCursor) & 1) {
         this.drawWrappedLines(f1 || f2, ctx, safeStr(gc, 933 + this.pauseCursor, ""), 50, 190, 210, 0, 16);
@@ -1329,6 +1360,8 @@ export class UiMenus {
         this.drawWrappedLines(f1 || f2, ctx, safeStr(gc, 1225 + (this.pauseCursor << 1), ""), 50, 190, 284, 0, 20);
       }
     }
+
+    if (this.pauseTab !== 0) this.drawBackButton(gc, ctx);
 
     if (this.pauseTab !== 0 && this.pauseTab !== 1 && !this.pauseInspectFriend) {
       drawSpriteFrame(gc.sprites?.touch36, ctx, 57, 325, 110, 0, 0);
@@ -1478,8 +1511,11 @@ export class UiMenus {
         drawSpriteFrame(ui9, ctx, 112 + d1, 17, 120, 0, 0);
       }
     }
-    // Corner touch menu button in ui9 frame 135 anchored at (200, 120) -> (3, 201)
-    drawSpriteFrame(ui9, ctx, 135, 200, 120, 0, 0);
+    // Capture HUD: percent button under the reputation bar, green pause at bottom-right. No backpack.
+    drawSpriteFrame(ui9, ctx, 100, 200, 120, 0, 0);
+    const pctLabel = `${computeRepPct(rep?.xpDisplay ?? 0, rep?.level ?? 0)}%`;
+    drawBitmapText(gc.sprites?.font2, ctx, pctLabel, 28, 36, 0, 3);
+    drawSpriteFrame(gc.sprites?.touch36, ctx, 67, 400, 240, 0, 0);
   }
 
   drawCredits(gc, ctx) {

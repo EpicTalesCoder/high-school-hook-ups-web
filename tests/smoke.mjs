@@ -89,7 +89,8 @@ try {
   st = await state();
   if (st.gameState !== 6) fail(`expected main menu, got state ${st.gameState}`);
 
-  // New Game. Fresh boot may still show the overwrite confirm until the save-flag PR lands.
+  // Menus open with no row highlighted. First key selects, second activates.
+  await press("ArrowDown");
   await press("Enter");
   st = await state();
   if (st.gameState === 25) {
