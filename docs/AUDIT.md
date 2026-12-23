@@ -41,7 +41,7 @@ Counts below are the original audit. Checked items later in this file are fixed 
 | Save system | 5 | 3 |
 | Input | 4 | 2 |
 
-**Original open gaps: 60. Still open: 35.**
+**Original open gaps: 60. Still open: 33.**
 
 The original playthrough blockers were opcode `151` reopening the wrong dialog, missing script hosts, level-up and credits never opening, and the sound prompt creating a fake continue slot. Those are fixed on the rebuild branches. Remaining high items are a full conversation win/fail pass and a continue/save round-trip.
 
@@ -68,7 +68,7 @@ The original playthrough blockers were opcode `151` reopening the wrong dialog, 
 - [x] **high** — Opcode `131` is wired as `setFade` (black overlay). Original `c.h(arg)` sets `f.L` and `f.p=false` (`c.java:3465-3467`); the world renderer then flashes a full-screen white fill for `L` frames (`f.java:7944-7948`). Black fade is the wrong effect. **Fixed in engine/narrative PR.**
 - [ ] **medium** — Opcode `130` is mapped to `cameraShake`, which matches the original intent (`c.b` writes shake amplitude `f.K` and duration `f.H`; `c.java:3356-3362` offsets the camera). The web shake is a canvas translate with a millisecond timer, not the original per-tick `±K` camera offset. The GBA note that calls `130/131` “ModFlags” (`audit_core_states.md` §3.3) does not match the vineflower bodies.
 - [x] **high** — New game sets `invGlobalMask=1` but `loadRoom()` only unpacks the backpack when `restoreSaveState` is set. `backpack.reset()` therefore leaves all 15 slots `-1`. Original new game starts with MAP. Pause inventory draws empty (`docs/audit/77_pause2.png`). **Fixed in engine/narrative PR.**
-- [ ] **high** — Conversation (`F=7`) draws its own mood meter. A full `/DIA` win/fail/retry (`F=8`, `"Complete Failure"` `EN:960`, retry `F=7`) still needs a story playthrough past the first NPC talk.
+- [x] **high** — Conversation (`F=7`) draws its own mood meter. A full `/DIA` win/fail/retry (`F=8`, `"Complete Failure"` `EN:960`, retry `F=7`) still needs a story playthrough past the first NPC talk. **Fixed: best choices reach the Completed card and return to free roam; worst choices show `EN:960` and restart `F=7` (`f.java:8089-8096`, `f.java:10260-10268`).**
 - [x] **high** — Chapters menu `isChapterUnlocked()` returns true for every entry except Boo. Original `z(int)` (`f.java:18598-18637`) hides entries above `ff` unless cheat `ag` is set. Screenshot: `docs/audit/73_chapters.png` shows MAKEOVER and BE MY VALENTINE on a fresh boot. **Fixed in menus/UI PR.**
 - [ ] **medium** — `applyOutfit` only writes `player.c[1]`. Original opcode `129` (`f.java:16407-16411`) applies top/bottom/accessory with gender tables.
 - [ ] **medium** — `pollChoiceQuiz` / `pollBranchChoice` only open two string ids and ignore the third/fourth original args (`160`/`164`).
@@ -134,8 +134,8 @@ The original playthrough blockers were opcode `151` reopening the wrong dialog, 
 ## Save system
 
 - [x] **high** — `hasSavedGame` becomes true after the sound prompt, so CONTINUE appears on a fresh install. **Fixed in menus/UI PR.**
-- [ ] **high** — Save is JSON in `localStorage["HUHS_WEB_SAVE_V1"]`, not the original 593-byte big-endian `HUHS` record (`f.java:5797-6190`). Acceptable for web if every field is mirrored. New game now starts with MAP, and `ff` / `minigamesMask` are stored; continue still needs a full round-trip check.
-- [ ] **high** — Continue / `loadGame()` restores chapter/room/script vars but the intro playthrough never produced a clean post-dialog free-roam save to round-trip.
+- [ ] **medium** — Save is JSON in `localStorage["HUHS_WEB_SAVE_V1"]`, not the original 593-byte big-endian `HUHS` record (`f.java:5797-6190`). Acceptable for web. Continue now restores chapter, room, script vars, inventory, player position, and actor deltas.
+- [x] **high** — Continue / `loadGame()` restores chapter/room/script vars but the intro playthrough never produced a clean post-dialog free-roam save to round-trip. **Fixed: a free-roam save restored Lena at the same campus position without replaying the chapter intro (`f.java:2882-2896`, `f.java:5824`, `f.java:6063`).**
 - [x] **medium** — `SaveManager.persist(full=false)` writes `hasSavedGame` from the in-memory object, which is how the sound prompt leaks a continue slot. **Fixed in menus/UI PR.**
 - [ ] **low** — README says save key behavior “via localStorage” without naming the actual key or the false CONTINUE bug.
 
@@ -218,7 +218,7 @@ These are real, observed, and should stay:
 
 ## Ambiguities / closest readings
 
-- Original JAR is landscape `400×240` even though the filename says `320x240` (`audit_core_states.md` §1.1). The web canvas size is correct.
+- Canvas size stays `400×240`. The JAR name `high_school_hook_ups_320x240_135909.jar` is misleading. Runtime width is `q.b_ = 400` and height `q.c_ = 240` (`q.java:20-21`, `q.java:155-156`). `f.M = 400`, `f.N = 240` (`f.java:680-681`), and the offscreen buffer is `Image.createImage(400, 240)` (`f.java:20994`). The manifest target LCD is portrait `240×400`; `GloftHUHS` rotates only when the device width is not 400. Title art in pack `/4` is a `400×240` PNG. The web canvas matches that runtime size.
 - `f.java:12443` name-tag `y=284` and map label `y=263` are original off-screen leftovers. The web HUD room pill is an invention; the 1:1 choice is to omit those off-screen draws, not to invent a new pill.
 - Cheat taps (`f.java:15936-15972`) are original debug, not player-facing. They stay undocumented in the UI.
 - IGP state `26` and unreachable conversation viewer state `22` stay stripped.

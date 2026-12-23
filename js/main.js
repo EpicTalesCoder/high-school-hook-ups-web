@@ -293,6 +293,13 @@ const gc = {
       if (narrative.script?.quests) {
         gc.save.quests = narrative.script.quests.map((q) => Array.from(q));
       }
+      if (world.player) {
+        gc.save.playerPxX = world.player.xQ8 >> 8;
+        gc.save.playerPxY = world.player.yQ8 >> 8;
+        gc.save.playerOutfit = world.player.c?.[1] ?? -1;
+      }
+      gc.save.huhsod = SaveManager.encodeHuhsod(world);
+      gc.save.preservePos = true;
     }
     if (full) gc.save.hasSavedGame = true;
     SaveManager.persist(gc.save, full);
@@ -313,6 +320,7 @@ const gc = {
         narrative.script.vars[i] = gc.save.scriptVars[i] | 0;
       }
     }
+    if (narrative.script) narrative.script.storyProgress = gc.save.storyProgress | 0;
     if (gc.save.quests && narrative.script?.quests) {
       for (let i = 0; i < Math.min(3, gc.save.quests.length); i++) {
         const src = gc.save.quests[i];
@@ -320,7 +328,18 @@ const gc = {
       }
       narrative.script.resolveQuestDoors();
     }
-    gc.loadChapterRoom(gc.state.chapterP, gc.state.roomQ, { restoreSaveState: true, variantR: gc.state.variantR });
+    gc.loadChapterRoom(gc.state.chapterP, gc.state.roomQ, {
+      restoreSaveState: true,
+      skipEntryController: true,
+      variantR: gc.state.variantR,
+    });
+    if (gc.save.scriptVars && narrative.script?.vars) {
+      for (let i = 0; i < Math.min(17, gc.save.scriptVars.length); i++) {
+        narrative.script.vars[i] = gc.save.scriptVars[i] | 0;
+      }
+    }
+    if (narrative.script) narrative.script.storyProgress = gc.save.storyProgress | 0;
+    if (world.player && gc.save.playerOutfit >= 0) world.player.c[1] = gc.save.playerOutfit;
     return true;
   },
 

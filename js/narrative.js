@@ -1892,10 +1892,12 @@ export class DialogUi {
     this.convNeedShuffle = true;
     this.convCheckedFail = false;
     this.convFailed = false;
+    this.convRetry = false;
+    this.convDiaIndex = 0;
     this.convMood = 0;
     this.convMoodDisplay = 0;
     this.convMoodMax = 100;
-    this.convMoodTarget = 50;
+    this.convMoodTarget = 0; // c.r() sets c.J = 0; DIA opcode 6 raises the target
     this.convIconFlag = 0;
     this.convPlayerTag = 0;
     this.convFeedbackStrId = -1;
@@ -1990,6 +1992,7 @@ export class DialogUi {
     this.reset();
     this.mode = 7;
     this.convEntryId = entryId;
+    this.convDiaIndex = diaIndex | 0;
     this.convMood = startMood | 0;
     this.convMoodDisplay = startMood | 0;
     this.convMoodMax = moodMax > 0 ? moodMax : 100;
@@ -2160,7 +2163,14 @@ export class DialogUi {
         }
       }
       if (this.popupAnimState === 14 && (confirm || tapConfirm)) {
+        // f.java:8089-8096: success returns to free roam; failure restarts F=7.
+        if (this.convFailed) {
+          this.convRetry = true;
+          this.mode = 0;
+          return false;
+        }
         this.mode = 0;
+        gc?.setSubState?.(0);
         return false;
       }
       return true;
@@ -2838,7 +2848,7 @@ export class NarrativeEngine {
       entryId | 0,
       opts?.startMood ?? 0,
       opts?.moodMax ?? 100,
-      opts?.moodTarget ?? 50,
+      opts?.moodTarget ?? 0,
       gc
     );
     if (ok) gc?.setSubState?.(7);
@@ -2873,10 +2883,21 @@ export class NarrativeEngine {
       const active = this.dialog.update(gc, this.dia, dtMs);
       if (!active && this.dialog.mode === 0) {
         const sub = gc?.state?.subState ?? 0;
+        if (this.dialog.convRetry) {
+          const diaIndex = this.dialog.convDiaIndex | 0;
+          const entryId = this.dialog.convEntryId | 0;
+          this.dialog.convRetry = false;
+          this.dialog.startConversation(this.dia, diaIndex, entryId, 0, 100, 0, gc);
+          gc?.setSubState?.(7);
+          return;
+        }
         if (sub === 9 && gc?.world?.reputation) {
           gc.world.reputation.completeLevelUp();
         }
-        if (sub !== 0 && sub !== 27 && !this.script.running) {
+        // Opcode 154 polls until F leaves 7, so a finished conversation must clear sub-state even while the script is running.
+        if (sub === 7 || sub === 8) {
+          gc?.setSubState?.(0);
+        } else if (sub !== 0 && sub !== 27 && !this.script.running) {
           gc?.setSubState?.(0);
         }
       }
