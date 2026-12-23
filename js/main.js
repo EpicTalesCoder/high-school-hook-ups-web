@@ -219,6 +219,8 @@ const runtimeOverlays = {
   transitionTimerMs: 0,
   shakeMs: 0,
   shakeAmp: 0,
+  flashFrames: 0,
+  flashOn: false,
   popupStrId: -1,
   giveItemId: -1,
   giveItemMs: 0,
@@ -357,6 +359,7 @@ const gc = {
     gc.state.chapterP = chapterP | 0;
     gc.state.playerGender = gc.save.gender ?? gc.state.playerGender;
     gc.state.playerName = gc.save.playerName || gc.state.playerName;
+    narrative.closeDialog?.();
     if (opts.newGame) {
       world.backpack.reset();
       world.reputation.reset();
@@ -367,6 +370,7 @@ const gc = {
       gc.save.friendProfilesMask = 0;
       gc.save.invGlobalMask = 1;
       gc.save.invChapterMask = 0;
+      world.backpack.addItem(0);
     }
 
     world.loadRoom(gc, chapterP, roomQ, opts);
@@ -412,19 +416,33 @@ const gc = {
       narrative.update(gc, 0);
     }
 
-    // Fallback safe door spawn ONLY if player remains far off-map and no script/cutscene/trigger zone holds them
-    if (pl && pl.xQ8 < (-128 << 8) && !narrative.isScriptRunning() && !narrative.isCutsceneActive()) {
-      const doors = world.getDoors();
-      const firstDoor = doors.find((d) => d.c?.[8] === 1) || doors[0];
-      if (firstDoor) {
-        pl.xQ8 = firstDoor.xQ8 + ((firstDoor.c?.[1] ?? 16) << 7);
-        pl.yQ8 = firstDoor.yQ8 + ((firstDoor.c?.[2] ?? 16) << 8) + (28 << 8);
+    // Recover a spawn that landed outside the loaded map.
+    if (pl) {
+      const mapW = (gc.tilemap?.width || 0) * 16;
+      const mapH = (gc.tilemap?.height || 0) * 16;
+      const px = pl.xQ8 >> 8;
+      const py = pl.yQ8 >> 8;
+      const offMap = px < -128 || py < -128 || (mapW > 0 && px >= mapW + 128) || (mapH > 0 && py >= mapH + 128);
+      if (offMap) {
+        const warpEnt = world.spawnWarpId >= 0
+          ? (world.findById(world.spawnWarpId) || world.findById(10000 + world.spawnWarpId))
+          : null;
+        if (warpEnt && warpEnt.xQ8 > 0 && warpEnt.yQ8 > 0) {
+          pl.xQ8 = warpEnt.xQ8;
+          pl.yQ8 = warpEnt.yQ8;
+        } else {
+          const doors = world.getDoors();
+          const firstDoor = doors.find((d) => d.c?.[8] === 1) || doors[0];
+          if (firstDoor) {
+            pl.xQ8 = firstDoor.xQ8 + ((firstDoor.c?.[1] ?? 16) << 7);
+            pl.yQ8 = firstDoor.yQ8 + ((firstDoor.c?.[2] ?? 16) << 8) + (28 << 8);
+          }
+        }
         pl.prevXQ8 = pl.xQ8;
         pl.prevYQ8 = pl.yQ8;
-      } else {
-        pl.xQ8 = 200 << 8;
-        pl.yQ8 = 200 << 8;
       }
+      const zones = world.getCameraZones?.() || [];
+      world.camera?.snapTo?.(pl.xQ8, pl.yQ8, true, mapW, mapH, zones);
     }
 
     world.updateAllScreenPos?.();
@@ -541,7 +559,10 @@ function installNarrativeHosts() {
     getCurrentRoomQ: () => gc.state.roomQ | 0,
     getRoomDoors: () => world.getDoors(),
     onQuestChanged: () => narrative.script?.resolveQuestDoors(),
-    setSubState: (sub) => gc.setSubState(sub),
+    setSubState: (sub) => {
+      gc.setSubState(sub);
+      if ((sub | 0) === 27) ui.enterCredits();
+    },
     getSubState: () => gc.state.subState | 0,
     saveGame: () => gc.saveGame(true),
     returnToMainMenu: () => gc.transitionTo(6),
@@ -656,21 +677,24 @@ function installNarrativeHosts() {
       const pIdx = rawIdx >= 0 && rawIdx < 14 ? rawIdx : -1;
       narrative.openDialog(strId, pIdx, anim, isPl ? 1 : genderFlag, gc);
     },
-    pollDialog: (strId, sideArg) => {
-      if (dui.mode === 0 && !runtimeOverlays._openedDialogForPc) {
-        runtimeOverlays._openedDialogForPc = true;
-        scriptHost.startDialog(strId, sideArg >= 0 ? sideArg : -1, 0, sideArg === -2 ? 1 : 0);
-        return false;
-      }
-      if (dui.mode === 0 && runtimeOverlays._openedDialogForPc) {
-        runtimeOverlays._openedDialogForPc = false;
-        return true;
-      }
-      return false;
-    },
+    pollDialog: () => dui.mode === 0,
     giveItem: (itemId) => {
       world.backpack?.addItem(itemId);
       gc.saveGame(true);
+    },
+    removeItem: (itemId) => {
+      world.backpack?.removeItem(itemId);
+      gc.saveGame(true);
+    },
+    walkEntityTo: (id, tx, ty, mode) => world.walkEntityTo(id, tx, ty, mode),
+    npcWalkToObj: (npcId, objId) => world.npcWalkToObj(npcId, objId),
+    setNpcFlag134: (npcId) => world.setNpcFlag134(npcId),
+    setPropOcclusion: (propId, mode) => world.setPropOcclusion(propId, mode),
+    addReputation: (delta) => world.reputation?.addXp(delta | 0),
+    isReputationSettled: () => !!world.reputation?.isSettled?.(),
+    flashWhite: (frames) => {
+      runtimeOverlays.flashFrames = Math.max(0, frames | 0);
+      runtimeOverlays.flashOn = false;
     },
     startGiveItemPopup: (itemId) => {
       runtimeOverlays.giveItemId = itemId;
@@ -697,11 +721,14 @@ function installNarrativeHosts() {
     startWaitWalkTo: (id, tx, ty, mode) => {
       runtimeOverlays.walkWaitEntityId = id;
       runtimeOverlays.walkWaitMode = mode;
-      world.walkNpcTo(id, tx << 8, ty << 8, mode === 1);
+      world.walkEntityTo(id, tx, ty, mode);
     },
     pollWaitWalkTo: (id) => {
-      const e = id === -2 ? world.player : world.findById(id);
-      return !e || !e.moving;
+      if (id === -2 || id === world.player?.id) return !world.playerWalk;
+      const e = world.findById(id);
+      if (!e) return true;
+      const state = e.c?.[9] ?? 0;
+      return state !== 1 && state !== 2;
     },
     stepSmoothMove: (id, dx, dy, ms, dt) => {
       const e = id === -2 ? world.player : world.findById(id);
@@ -930,9 +957,23 @@ function updateFrame(dtMs) {
     return;
   }
 
+  if (st === 15 && gc.state.subState === 27) {
+    if (ui.updateCredits(gc, dtMs)) {
+      gc.saveGame(true);
+      gc.transitionTo(6);
+    }
+    return;
+  }
+
+  if (st === 15 && (gc.state.subState === 9 || narrative.dialogUi?.mode === 9)) {
+    narrative.update(gc, dtMs);
+    world.update(gc, dtMs);
+    return;
+  }
+
   if (st === 15) {
     // World Exploration, Narrative, Cutscenes & HUD shortcuts
-    if (narrative.dialogUi?.isBlocking?.() || narrative.isCutsceneActive() || narrative.isScriptRunning()) {
+    if ((narrative.dialogUi?.mode ?? 0) !== 0 || narrative.isCutsceneActive() || narrative.isScriptRunning()) {
       narrative.update(gc, dtMs);
       world.update(gc, dtMs);
       return;
@@ -971,11 +1012,13 @@ function renderFrame() {
     } else {
       minigamesB.render(ctx, gc);
     }
+  } else if (st === 15 && gc.state.subState === 27) {
+    ui.drawCredits(gc, ctx);
   } else if (st === 15) {
     ctx.fillStyle = "#000000";
     ctx.fillRect(0, 0, W, H);
     world.render(ctx, gc);
-    if (!narrative.isCutsceneActive() && !narrative.dialogUi?.isBlocking?.()) {
+    if (!narrative.isCutsceneActive() && (narrative.dialogUi?.mode ?? 0) === 0) {
       ui.drawHud(gc, ctx);
     }
     narrative.draw(ctx, gc);
@@ -1003,6 +1046,14 @@ function renderFrame() {
   if (runtimeOverlays.fadeAlpha > 0) {
     ctx.fillStyle = `rgba(0,0,0,${(runtimeOverlays.fadeAlpha / 255).toFixed(2)})`;
     ctx.fillRect(0, 0, W, H);
+  }
+  if (runtimeOverlays.flashFrames > 0) {
+    runtimeOverlays.flashOn = !runtimeOverlays.flashOn;
+    if (runtimeOverlays.flashOn) {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, W, H);
+    }
+    runtimeOverlays.flashFrames--;
   }
   ctx.restore();
 }
