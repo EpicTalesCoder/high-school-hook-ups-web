@@ -829,7 +829,7 @@ export class ArcadeMinigame {
     const nx = ARCADE_WAYPOINTS[2];
     const ny = ARCADE_WAYPOINTS[3];
     this.boss = {
-      active: true,
+      active: false, // original boss appears at score 3500 (f.java:8630, f.java:8672)
       id: -102,
       alive: 1,
       xQ8: sx << 8,
@@ -1106,7 +1106,8 @@ export class ArcadeMinigame {
       this.stateTimerMs = 0;
     }
 
-    // Boss patrols & activates when score >= 1500
+    // Boss appears at score 3500 (f.java:8630, f.java:8672)
+    if (!this.boss.active && this.score >= 3500) this.boss.active = true;
     if (this.boss.active) {
       if (this.boss.alive === 0) {
         this.bossFlashStep++;
@@ -1124,7 +1125,7 @@ export class ArcadeMinigame {
           this.boss.tyQ8 = ARCADE_WAYPOINTS[this.waypointIdx * 2 + 1] << 8;
           this.boss.durMs = 1300;
         }
-        if (this.score >= 1500) {
+        if (this.score >= 3500) {
           this.boss.fireCdMs -= dtMs;
           if (this.boss.fireCdMs <= 0) {
             this.boss.fireCdMs = 1500;
@@ -1164,7 +1165,7 @@ export class ArcadeMinigame {
             break;
           }
         }
-        if (!hitSomething && this.boss.active && this.boss.alive === 1 && this.score >= 1500 && this._hit(this.boss, 24, 16, b, 4, 6)) {
+        if (!hitSomething && this.boss.active && this.boss.alive === 1 && this.score >= 3500 && this._hit(this.boss, 24, 16, b, 4, 6)) {
           this.boss.hp--;
           this.score += 50;
           if (this.boss.hp <= 0) {
@@ -1253,7 +1254,7 @@ export class ArcadeMinigame {
         const bx = qRound(this.boss.xQ8), by = qRound(this.boss.yQ8);
         if (this.boss.alive) {
           drawAnim(mg37, ctx, 1, Math.floor(this.animMs / 140) % Math.max(1, mg37?.getAnimFrameCount?.(1) || 2), bx, by, 0);
-          if (this.score >= 1500 && this.boss.hp > 0) {
+          if (this.score >= 3500 && this.boss.hp > 0) {
             ctx.fillStyle = "rgba(0,0,0,0.6)";
             ctx.fillRect(bx - 22, by - 22, 44, 5);
             ctx.fillStyle = "#ff4e8e";

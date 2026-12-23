@@ -691,7 +691,7 @@ export class BalloonMinigame {
     if (this.phase === 2) {
       this.leftSpawnMs -= dtMs;
       this.rightSpawnMs -= dtMs;
-      if (this.targetsSpawned < 16 && (this.leftSpawnMs <= 0 || this.rightSpawnMs <= 0)) {
+      if (this.targets.length < 4 && this.targetsSpawned < 16 && (this.leftSpawnMs <= 0 || this.rightSpawnMs <= 0)) {
         const left = this.leftSpawnMs <= 0;
         this._spawnTarget(left);
         if (left) this.leftSpawnMs = this.rng.nextRange(750, 1350);
@@ -995,6 +995,7 @@ export class QueensMinigame {
     this.cursorRow = 0;
     this.pieces = [];
     this.won = false;
+    this.celebrateMs = 0;
     this.elapsedMs = 0;
     this.phaseTimerMs = 0;
     this.promptStrId = 1490;
@@ -1008,6 +1009,7 @@ export class QueensMinigame {
     this.cursorCol = 0;
     this.cursorRow = 0;
     this.won = false;
+    this.celebrateMs = 0;
     this.elapsedMs = 0;
     this.phaseTimerMs = 0;
     this.promptStrId = 1490;
@@ -1038,8 +1040,7 @@ export class QueensMinigame {
     }
     if (placed === n && !anyConflict) {
       this.won = true;
-      this.phase = 5;
-      this.phaseTimerMs = 0;
+      this.celebrateMs = 3000; // f.java:15817-15819
       return true;
     }
     return false;
@@ -1087,6 +1088,16 @@ export class QueensMinigame {
     }
 
     if (this.phase === 2) {
+      if (this.celebrateMs > 0) {
+        this.celebrateMs -= dtMs;
+        if (this.celebrateMs <= 0) {
+          this.celebrateMs = 0;
+          this.phase = 5;
+          this.phaseTimerMs = 0;
+          gc.audio?.play(7, false);
+        }
+        return;
+      }
       this.elapsedMs += dtMs;
       if (this.elapsedMs >= QUEENS_TIME_LIMIT_MS) {
         this.elapsedMs = QUEENS_TIME_LIMIT_MS;
