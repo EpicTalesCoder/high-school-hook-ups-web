@@ -1,0 +1,254 @@
+{
+  "version": 1,
+  "packs": {
+    "/1": [
+      "assets/bin/pack_01.bin"
+    ],
+    "/3": [
+      "assets/bin/pack_03.bin"
+    ],
+    "/6": [
+      "assets/bin/pack_6.bin"
+    ],
+    "/7": [
+      "assets/bin/pack_7.bin",
+      "assets/bin/pack_7_1.bin",
+      "assets/bin/pack_7_2.bin"
+    ],
+    "/8": [
+      "assets/bin/pack_8.bin"
+    ],
+    "/TILESETS": [
+      "assets/bin/tilesets.bin"
+    ],
+    "/CHARACTERS": [
+      "assets/bin/characters.bin",
+      "assets/bin/characters_1.bin"
+    ],
+    "/PORTRAITS": [
+      "assets/bin/portraits.bin"
+    ],
+    "/DIA": [
+      "assets/bin/dia.bin"
+    ],
+    "/EN": [
+      "assets/bin/en.bin",
+      "assets/bin/en_1.bin"
+    ],
+    "/SKINNYGUY_MM": [
+      "assets/bin/skinnyguy_mm.bin"
+    ],
+    "/SKINNYGIRL_MM": [
+      "assets/bin/skinnygirl_mm.bin"
+    ],
+    "/STRONGGUY_MM": [
+      "assets/bin/strongguy_mm.bin"
+    ],
+    "/CHUBBYGIRL_MM": [
+      "assets/bin/chubbygirl_mm.bin"
+    ],
+    "/GIANTGUY_MM": [
+      "assets/bin/giantguy_mm.bin"
+    ],
+    "/13": [
+      "assets/bin/pack_13.bin"
+    ],
+    "/14": [
+      "assets/bin/pack_14.bin"
+    ],
+    "/15": [
+      "assets/bin/pack_15.bin"
+    ],
+    "/16": [
+      "assets/bin/pack_16.bin"
+    ],
+    "/17": [
+      "assets/bin/pack_17.bin"
+    ],
+    "/18": [
+      "assets/bin/pack_18.bin"
+    ],
+    "/19": [
+      "assets/bin/pack_19.bin"
+    ],
+    "/20": [
+      "assets/bin/pack_20.bin"
+    ],
+    "/21": [
+      "assets/bin/pack_21.bin"
+    ],
+    "/22": [
+      "assets/bin/pack_22.bin"
+    ],
+    "/23": [
+      "assets/bin/pack_23.bin"
+    ],
+    "/24": [
+      "assets/bin/pack_24.bin"
+    ],
+    "/25": [
+      "assets/bin/pack_25.bin"
+    ],
+    "/26": [
+      "assets/bin/pack_26.bin"
+    ],
+    "/33": [
+      "assets/bin/pack_33.bin"
+    ],
+    "/34": [
+      "assets/bin/pack_34.bin"
+    ],
+    "/35": [
+      "assets/bin/pack_35.bin"
+    ],
+    "/36": [
+      "assets/bin/pack_36.bin"
+    ],
+    "/37": [
+      "assets/bin/pack_37.bin"
+    ],
+    "/38": [
+      "assets/bin/pack_38.bin"
+    ],
+    "/39": [
+      "assets/bin/pack_39.bin"
+    ],
+    "/40": [
+      "assets/bin/pack_40.bin"
+    ],
+    "/41": [
+      "assets/bin/pack_41.bin"
+    ],
+    "/42": [
+      "assets/bin/pack_42.bin"
+    ],
+    "/43": [
+      "assets/bin/pack_43.bin"
+    ],
+    "/44": [
+      "assets/bin/pack_44.bin"
+    ],
+    "/45": [
+      "assets/bin/pack_45.bin"
+    ],
+    "/46": [
+      "assets/bin/pack_46.bin"
+    ],
+    "/47": [
+      "assets/bin/pack_47.bin"
+    ],
+    "/48": [
+      "assets/bin/pack_48.bin"
+    ],
+    "/49": [
+      "assets/bin/pack_49.bin"
+    ],
+    "/50": [
+      "assets/bin/pack_50.bin"
+    ],
+    "/51": [
+      "assets/bin/pack_51.bin"
+    ],
+    "/52": [
+      "assets/bin/pack_52.bin"
+    ],
+    "/53": [
+      "assets/bin/pack_53.bin"
+    ],
+    "/54": [
+      "assets/bin/pack_54.bin"
+    ],
+    "/55": [
+      "assets/bin/pack_55.bin"
+    ],
+    "/56": [
+      "assets/bin/pack_56.bin"
+    ],
+    "/57": [
+      "assets/bin/pack_57.bin"
+    ],
+    "/58": [
+      "assets/bin/pack_58.bin"
+    ],
+    "/59": [
+      "assets/bin/pack_59.bin"
+    ],
+    "/60": [
+      "assets/bin/pack_60.bin"
+    ],
+    "/61": [
+      "assets/bin/pack_61.bin"
+    ]
+  },
+  "images": {
+    "img_04_0": "assets/bin/img_04_0.bin",
+    "img_04_1": "assets/bin/img_04_1.bin"
+  },
+  "files": [
+    "characters.bin",
+    "characters_1.bin",
+    "chubbygirl_mm.bin",
+    "dia.bin",
+    "en.bin",
+    "en_1.bin",
+    "giantguy_mm.bin",
+    "img_04_0.bin",
+    "img_04_1.bin",
+    "pack_01.bin",
+    "pack_03.bin",
+    "pack_13.bin",
+    "pack_14.bin",
+    "pack_15.bin",
+    "pack_16.bin",
+    "pack_17.bin",
+    "pack_18.bin",
+    "pack_19.bin",
+    "pack_20.bin",
+    "pack_21.bin",
+    "pack_22.bin",
+    "pack_23.bin",
+    "pack_24.bin",
+    "pack_25.bin",
+    "pack_26.bin",
+    "pack_33.bin",
+    "pack_34.bin",
+    "pack_35.bin",
+    "pack_36.bin",
+    "pack_37.bin",
+    "pack_38.bin",
+    "pack_39.bin",
+    "pack_40.bin",
+    "pack_41.bin",
+    "pack_42.bin",
+    "pack_43.bin",
+    "pack_44.bin",
+    "pack_45.bin",
+    "pack_46.bin",
+    "pack_47.bin",
+    "pack_48.bin",
+    "pack_49.bin",
+    "pack_50.bin",
+    "pack_51.bin",
+    "pack_52.bin",
+    "pack_53.bin",
+    "pack_54.bin",
+    "pack_55.bin",
+    "pack_56.bin",
+    "pack_57.bin",
+    "pack_58.bin",
+    "pack_59.bin",
+    "pack_6.bin",
+    "pack_60.bin",
+    "pack_61.bin",
+    "pack_7.bin",
+    "pack_7_1.bin",
+    "pack_7_2.bin",
+    "pack_8.bin",
+    "portraits.bin",
+    "skinnygirl_mm.bin",
+    "skinnyguy_mm.bin",
+    "strongguy_mm.bin",
+    "tilesets.bin"
+  ],
+  "totalBytes": 1513738
+}
