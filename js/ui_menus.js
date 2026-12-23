@@ -205,6 +205,7 @@ export class UiMenus {
     this.loadMode = 0;
     this.loadTarget = 25;
     this.loadTipText = "";
+    this.pendingLoad = null;
     this.alertText = "";
   }
 
@@ -426,6 +427,11 @@ export class UiMenus {
       if (this.loadStep >= this.loadTotal) {
         if (this.loadMode === 0) {
           gc.transitionTo(25, { confirmKind: 1 });
+        } else if (this.pendingLoad) {
+          const pending = this.pendingLoad;
+          this.pendingLoad = null;
+          gc.loadChapterRoom(pending.chapterP, pending.roomQ, pending.opts || {});
+          gc.transitionTo(this.loadTarget || 15);
         } else {
           gc.transitionTo(this.loadTarget);
         }
