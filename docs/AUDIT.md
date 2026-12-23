@@ -90,6 +90,18 @@ The only remaining item is audio timbre: the port plays the converted WAV tracks
 - [x] **medium** — About/credits scroll starts with the title at the bottom and does not substitute `MIDlet-Version` into `%s0` (`EN:100`). See `docs/audit/75_about.png`. Original `C(int)` `f.java:19443-19504`. **Fixed: `%s0` is replaced with manifest version `1.1.6`.**
 - [x] **medium** — Pause Objectives/Friends/Achievements chrome is close, but a locked achievement still shows the first achievement blurb (`Beat Max, the racer.`) under the locked rows. Original hides or replaces locked descriptions. See `docs/audit/77_pause5.png`. Friends correctly use original `EN:1715` `Profile Locked` (`docs/audit/77_pause3.png`). Objectives on a fresh chapter-1 run show empty dashes (`docs/audit/77_pause1.png`). **Fixed: locked achievement rows no longer show the unlocked blurb.**
 
+## QA round 3 (`main` @ `2bce976`, FreeJ2ME capture is ground truth)
+
+- [x] **blocker** — Name-entry tick at `(25, 222)` did not confirm. Capture uses the left softkey for the tick. **Fixed: tapping that button confirms the name.**
+- [x] **high** — Gate dialog swapped bar colors and name-plate sides, hid the pause button, and framed the sidewalk. Dad is the blue bar with `DAD SAYS:` on the left; Lena is the pink bar with `LENA SAYS:` on the right. The green pause button stays at the top right, and the camera keeps the gate in view. **Fixed.**
+- [x] **high** — Skipping the car scene left Lena on the right sidewalk. Skip now finishes the remaining cinematic keys, so she ends centered in front of the gate. **Fixed.**
+- [x] **high** — Free-roam `0%` was bare text beside an empty pill. Capture draws the percent inside the blue pill under the star. **Fixed.**
+- [x] **high** — School-gate books were covered by the brick pillars. The sign prop has depth 200, so it draws after the campus overlay. **Fixed.**
+- [x] **medium** — Main-menu and mini-game down arrows sat below the notebook. Chapters title sat below the red line. Character select sank the portrait, dropped the box border and spiral, and started the bio too far right. **Fixed.**
+- [x] **medium** — Sound and YES/NO notebooks used the main-menu center and a large gap above the buttons. Confirms now use `c(200, 120)`, with the question 36px above the list center and YES/NO 24px below it (`f.java:20517-20563`). `Back to main menu?` keeps the HUD and the gate camera. **Fixed.**
+- [x] **medium** — Boot loading showed the tip notebook. Original `aD=0` draws only the checker field and the progress bar (`f.java:1747-1764`). Chapter loading used a dark strip and a fill that started in the middle. The fill now starts at `x=61` and grows left to right (`f.java:12653-12762`). **Fixed.**
+- [x] **low** — Pause home labels were teal, diary dots sat on the card edge, and the main-menu pencil had no shadow. **Fixed.**
+
 ## QA round 2 (`main` @ `6962cc7`, FreeJ2ME capture is ground truth)
 
 - [x] **blocker** — After the chapter 1 intro, free roam stayed in `subState=1`, so the player could not move. Dialog close cleared that state only when the script had already stopped. **Fixed: closing a dialog returns `subState` to 0.**
