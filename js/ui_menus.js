@@ -117,6 +117,8 @@ function expandSimple(raw, gc) {
   s = s.replace(/%l/g, g === 0 ? name : "Lena");
   s = s.replace(/%b/g, g === 1 ? name : "Ben");
   s = s.replace(/\\n/g, "\n");
+  // About text substitutes MIDlet-Version (f.java:19447-19449). Manifest version is 1.1.6.
+  s = s.replace(/%s0/g, "1.1.6");
   return s;
 }
 
@@ -1255,7 +1257,9 @@ export class UiMenus {
         const got = (mask >> idx) & 1;
         drawBitmapText(f2, ctx, safeStr(gc, got ? ACHIEVEMENT_STR_IDS[idx] : 1266, "LOCKED"), 65, 68 + i * 19, idx === this.pauseCursor ? 0 : (got ? 1 : 2), 20);
       }
-      this.drawWrappedLines(f1 || f2, ctx, safeStr(gc, 1225 + (this.pauseCursor << 1), ""), 50, 190, 284, 0, 20);
+      if ((mask >> this.pauseCursor) & 1) {
+        this.drawWrappedLines(f1 || f2, ctx, safeStr(gc, 1225 + (this.pauseCursor << 1), ""), 50, 190, 284, 0, 20);
+      }
     }
 
     if (this.pauseTab !== 0 && this.pauseTab !== 1 && !this.pauseInspectFriend) {
@@ -1310,9 +1314,16 @@ export class UiMenus {
     const mw = tm.width || 60;
     const mh = tm.height || 40;
     const viewX = 54, viewY = 23, viewW = 293, viewH = 161;
-    const sc = Math.max(2, Math.min(viewW / mw, viewH / mh));
-    const ox = viewX + (viewW - mw * sc) / 2;
-    const oy = viewY + (viewH - mh * sc) / 2;
+    // Original minimap is 3 px per tile inside the 293×161 viewport, scrolled when the map is larger (f.java:17878, f.java:19529-19551).
+    const sc = 3;
+    const maxScrollX = Math.max(0, mw * sc - viewW);
+    const maxScrollY = Math.max(0, mh * sc - viewH);
+    const playerTx = gc.world?.getPlayerTileX?.() ?? Math.floor(mw / 2);
+    const playerTy = gc.world?.getPlayerTileY?.() ?? Math.floor(mh / 2);
+    const scrollX = Math.max(0, Math.min(maxScrollX, playerTx * sc - (viewW >> 1)));
+    const scrollY = Math.max(0, Math.min(maxScrollY, playerTy * sc - (viewH >> 1)));
+    const ox = viewX + (maxScrollX === 0 ? (viewW - mw * sc) / 2 : -scrollX);
+    const oy = viewY + (maxScrollY === 0 ? (viewH - mh * sc) / 2 : -scrollY);
 
     ctx.fillStyle = "#000000";
     ctx.fillRect(viewX, viewY, viewW, viewH);

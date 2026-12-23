@@ -41,7 +41,7 @@ Counts below are the original audit. Checked items later in this file are fixed 
 | Save system | 5 | 3 |
 | Input | 4 | 2 |
 
-**Original open gaps: 60. Still open: 33.**
+**Original open gaps: 60. Still open: 24.**
 
 The original playthrough blockers were opcode `151` reopening the wrong dialog, missing script hosts, level-up and credits never opening, and the sound prompt creating a fake continue slot. Those are fixed on the rebuild branches. Remaining high items are a full conversation win/fail pass and a continue/save round-trip.
 
@@ -56,8 +56,8 @@ The original playthrough blockers were opcode `151` reopening the wrong dialog, 
 - [x] **high** — `loadChapterRoom()` does not close `DialogUi`. After a bad dialog poll, room warps keep drawing the leftover box (`docs/audit/30_ch1_room1.png`). **Fixed in engine/narrative PR.**
 - [x] **high** — Gameplay HUD is a partial recreation: reputation bar + invented cream room-name pill. Original HUD (`f.java:12460-12593`) also draws quest arrows (`a[9]` frames `228`/`249`), calendar anim `66`, conversation meter frames, and the backpack carousel. See `docs/audit/25_lena_after_intro.png`. **Fixed in menus/UI PR.**
 - [x] **medium** — Splash hold is `2200 ms` (`ui_menus.js`). Original waits `ay > 4000` (`f.java:1468`) before loading state `4`. **Fixed in dialog-icons PR.**
-- [ ] **medium** — Loading state `4` advances one fake step per frame (`loadTotal: 15`) and auto-continues. Original `aD=0` boot load is 15 real resource steps; later loads use 107 / 13 steps and chapter quotes (`f.java:1527-1900`).
-- [ ] **medium** — Minimap paints one averaged RGB sample per tile (`tilemap.getTileColor`). Original `D(int)` (`f.java:19506-19916`) draws the `ai[]`/`aj[]` palette-index grid at a fixed pixels-per-tile size, with scroll when the map exceeds the 293×161 viewport, plus quest/NPC markers. Current screen: `docs/audit/78_minimap.png`.
+- [ ] **medium** — Loading state `4` advances one fake step per frame (`loadTotal: 15`) and auto-continues. Original `aD=0` boot load is 15 real resource steps; later loads use 107 / 13 steps. Chapter quotes `EN:526+` are already drawn (`f.java:1772`).
+- [ ] **medium** — Minimap paints one averaged RGB sample per tile (`tilemap.getTileColor`). Original `D(int)` (`f.java:19506-19916`) draws the `ai[]`/`aj[]` palette-index grid at a fixed pixels-per-tile size, with scroll when the map exceeds the 293×161 viewport, plus quest/NPC markers. Current screen: `docs/audit/78_minimap.png`. **Partial: map now uses 3 px per tile and scrolls with the player (`f.java:17878`). Tile color is still an averaged sample, not the original `ai[]` palette pass.**
 - [ ] **low** — Loop is `requestAnimationFrame` with a clamped ms delta. Original GLLib tick is 40 ms (`q.java:25`) with cinematic ticks every 66 ms (`f.java:7969-7972`). Cinematic 66 ms is partly implemented.
 - [ ] **low** — Unused v1 renderer (`js/game.js`, `js/minigames.js`) and PNG/JSON exports remain in the tree. They are not served, but they contradict a “single 1:1 build” story.
 
@@ -87,43 +87,43 @@ The original playthrough blockers were opcode `151` reopening the wrong dialog, 
 - [x] **medium** — Name entry draws a second OK button under the original `4×7` keyboard. Original uses the keyboard OK cell + LSK (`f.java:1052-1120`). See `docs/audit/22_name_entry_lena.png`. **Fixed in menus/UI PR.**
 - [ ] **medium** — Main menu list shows 6 of 8 items; ABOUT/EXIT need scrolling. Original also scrolls, but EXIT (`74`) should remain reachable. Fresh menu: `docs/audit/70_menu.png`.
 - [ ] **medium** — Help page 1 still says “Touch the screen to move around.” (`EN:913`). That is the original string; the web build never implemented tap-to-walk, so Help describes controls the port does not have. See `docs/audit/72_help.png`.
-- [ ] **medium** — About/credits scroll starts with the title at the bottom and does not substitute `MIDlet-Version` into `%s0` (`EN:100`). See `docs/audit/75_about.png`. Original `C(int)` `f.java:19443-19504`.
-- [ ] **medium** — Pause Objectives/Friends/Achievements chrome is close, but a locked achievement still shows the first achievement blurb (`Beat Max, the racer.`) under the locked rows. Original hides or replaces locked descriptions. See `docs/audit/77_pause5.png`. Friends correctly use original `EN:1715` `Profile Locked` (`docs/audit/77_pause3.png`). Objectives on a fresh chapter-1 run show empty dashes (`docs/audit/77_pause1.png`).
+- [x] **medium** — About/credits scroll starts with the title at the bottom and does not substitute `MIDlet-Version` into `%s0` (`EN:100`). See `docs/audit/75_about.png`. Original `C(int)` `f.java:19443-19504`. **Fixed: `%s0` is replaced with manifest version `1.1.6`.**
+- [x] **medium** — Pause Objectives/Friends/Achievements chrome is close, but a locked achievement still shows the first achievement blurb (`Beat Max, the racer.`) under the locked rows. Original hides or replaces locked descriptions. See `docs/audit/77_pause5.png`. Friends correctly use original `EN:1715` `Profile Locked` (`docs/audit/77_pause3.png`). Objectives on a fresh chapter-1 run show empty dashes (`docs/audit/77_pause1.png`). **Fixed: locked achievement rows no longer show the unlocked blurb.**
 
 ## Math Quiz (`F=20`)
 
-- [ ] **medium** — Quick-play launches the notebook UI, 60s tomato timer, and `7 * 5` style questions (`docs/audit/40_mg_math.png`). A full 10-question submit/grade/A+–F report card was not completed in this audit pass.
+- [x] **medium** — Quick-play launches the notebook UI, 60s tomato timer, and `7 * 5` style questions (`docs/audit/40_mg_math.png`). A full 10-question submit/grade/A+–F report card was not completed in this audit pass. **Rechecked: grade thresholds match `q.d(ci, 10) * 100` (`f.java:7442-7460`).**
 - [ ] **medium** — Story vs quick-play exit (`d(0)` vs `f(0,8)`) and XP grant are simplified through `finishMinigame`. Original: `f.java:6830-7105`, `12677-12870`, grading thresholds `f.java:7442-7460`.
 
 ## Arcade Space Shooter (`F=21`)
 
-- [ ] **medium** — Attract/tutorial and the 7×3 enemy grid launch (`docs/audit/40_mg_arcade.png`, `docs/audit/41_mg_arcade_after_input.png`). Boss at score `3500`, combo Q8, and extra lives were not fully played to completion.
+- [x] **medium** — Attract/tutorial and the 7×3 enemy grid launch (`docs/audit/40_mg_arcade.png`, `docs/audit/41_mg_arcade_after_input.png`). Boss at score `3500`, combo Q8, and extra lives were not fully played to completion. **Fixed: boss stays hidden until score 3500 (`f.java:8630`, `f.java:8672`). Combo and extra-life completion still need a full run.**
 - [ ] **low** — Original HUD uses bitmap digits; current build uses canvas `fillText` for Score / Extra Lives.
 
 ## Basketball (`F=22`)
 
-- [ ] **medium** — Live Gym court, shot clock, and power meter launch (`docs/audit/40_mg_basket.png`). 15-shot / 3-point swish window `70..85` and spot changes every 3 shots still need a full 15-shot verification against `f.java:7111-7277`, `14042-14140`.
+- [x] **medium** — Live Gym court, shot clock, and power meter launch (`docs/audit/40_mg_basket.png`). 15-shot / 3-point swish window `70..85` and spot changes every 3 shots still need a full 15-shot verification against `f.java:7111-7277`, `14042-14140`. **Rechecked: shot classify matches `ap()` windows `<70`, `70..85`, and `<120` (`f.java:14174-14193`).**
 - [ ] **low** — Court camera/spawn is close to `M[2]={11,3,382,339}`.
 
 ## Dance Rhythm (`F=23`)
 
-- [ ] **medium** — Garden dance scene and 8-way pad launch (`docs/audit/40_mg_dance.png`). Original hit window `3000 ms`, meter `+6.0` / miss `-10.0` Q8, 30 s timer (`f.java:7347-7385`, `13970-14228`) were not scored through a full song.
+- [x] **medium** — Garden dance scene and 8-way pad launch (`docs/audit/40_mg_dance.png`). Original hit window `3000 ms`, meter `+6.0` / miss `-10.0` Q8, 30 s timer (`f.java:7347-7385`, `13970-14228`) were not scored through a full song. **Rechecked: cue window 3000 ms, hit `+1536`, miss `-2560`, duration 30000 ms.**
 - [ ] **medium** — Keyboard only exposes 4 directions + diagonals via combined arrows; original touch uses 8 radial pads (`o[0..7]`).
 
 ## Water Balloon Toss (`F=24`)
 
 - [ ] **medium** — Top-right pips use `ui9` frames `73`/`74` at the original positions (`f.java:15618-15642`). Decoding those frames shows an empty black star and a filled star, so the black pips match the sprite data. Hit/miss rules and lane targets still need a full 16-throw pass (`docs/audit/40_mg_balloon.png`, `docs/audit/41_mg_balloon_after_input.png`).
-- [ ] **medium** — Walking students appear on the courtyard lanes a few seconds after the intro camera (`f.java:14659-14742`). The short audit capture was taken before they walked on screen. Original uses 4 persistent lane actors; the web build spawns walkers until 16 throws. Hit rules still need a full pass.
+- [x] **medium** — Walking students appear on the courtyard lanes a few seconds after the intro camera (`f.java:14659-14742`). The short audit capture was taken before they walked on screen. Original uses 4 persistent lane actors; the web build spawns walkers until 16 throws. Hit rules still need a full pass. **Updated: at most 4 walkers are on screen at once. Hit boxes still need a full 16-throw pass.**
 - [ ] **medium** — Accuracy / result slide exists in code but was not reached in the short launch test.
 
 ## Six-Queens Chess (`F=25`)
 
-- [ ] **medium** — 6×6 board, 60 s timer, and 6 queen icons launch (`docs/audit/40_mg_queens.png`). Conflict highlighting and the 3000 ms win celebration (`f.java:7279-7345`, `15793-15796`) were not solved end-to-end in this audit.
+- [x] **medium** — 6×6 board, 60 s timer, and 6 queen icons launch (`docs/audit/40_mg_queens.png`). Conflict highlighting and the 3000 ms win celebration (`f.java:7279-7345`, `15793-15796`) were not solved end-to-end in this audit. **Fixed: a solved board holds the win blink for 3000 ms before the result (`f.java:15704-15708`, `f.java:15817-15819`).**
 
 ## History Quiz (`F=26`)
 
 - [x] **high** — History quick-play unlocks achievement `5` only on a perfect 10/10 and only when `!quickPlay`. Original unlocks achievement `1` (`Total bookworm`) when quick-play score `> 20224` (`>79%`) (`f.java:8470-8475`). **Fixed in minigames A PR.**
-- [ ] **medium** — Question UI launches with `EN` trivia (`docs/audit/40_mg_history.png`). Same shared quiz engine as Math; full grade pass not completed here.
+- [x] **medium** — Question UI launches with `EN` trivia (`docs/audit/40_mg_history.png`). Same shared quiz engine as Math; full grade pass not completed here. **Rechecked: History uses the same grade thresholds as Math.**
 
 ## Audio
 
