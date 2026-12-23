@@ -123,7 +123,7 @@ Every module receives `gc` (`GameContext`) — zero circular imports:
   world,          // WorldEngine (js/world.js) — entities, player, NPCs, triggers, warps, A*, camera, particles, rep, backpack
   narrative,      // NarrativeEngine (js/narrative.js) — DiaVm, ScriptVm, DialogUi, Cinematics
   ui,             // UiMenus (js/ui_menus.js) — all menu states, HUD, 6-tab pause, minimap, credits
-  save,           // SaveState object (593B HUHS mirror in localStorage "huhs_1to1_save_v1" + HUHSOD entity deltas)
+  save,           // SaveState object mirrored in localStorage "HUHS_WEB_SAVE_V1" + HUHSOD entity deltas
   state: {
     gameState,    // exact integer f.i: 1,2,3,4,6,7,8,9,11,12,13,14,15,16,21,23,24,25
     subState,     // exact integer f.F: 0,1,2,3,5,6,7,8,9,20..27
