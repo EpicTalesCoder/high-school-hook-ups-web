@@ -14,6 +14,7 @@ import {
   ROOM_BGM,
   MINIGAME_SPAWNS,
   charPaletteForOutfit,
+  remapCharOutfit,
 } from "./world.js";
 import { NarrativeEngine } from "./narrative.js";
 import { UiMenus } from "./ui_menus.js";
@@ -218,6 +219,7 @@ const runtimeOverlays = {
   transitionKind: -1,
   transitionTimerMs: 0,
   shakeMs: 0,
+  shakeFrames: 0,
   shakeAmp: 0,
   flashFrames: 0,
   flashOn: false,
@@ -534,6 +536,14 @@ const gc = {
     } else if (res?.quickPlay) {
       gc.saveGame(false);
     }
+    // Story minigames fire the success or fail trigger from opcode 156 (f.java:17683-17685).
+    if (!res?.quickPlay) {
+      const score = res?.score | 0;
+      const trig = score >= (runtimeOverlays.mgScoreNeed | 0)
+        ? runtimeOverlays.mgWinTrigger | 0
+        : runtimeOverlays.mgFailTrigger | 0;
+      if (trig > 0) narrative.script?.dispatchAction?.(116, trig);
+    }
     gc.transitionTo(runtimeOverlays.activeMinigameReturnState || 15);
   },
 };
@@ -574,7 +584,8 @@ function installNarrativeHosts() {
     getScriptVar: (idx) => narrative.script?.vars?.[idx] ?? 0,
     cameraShake: (amp, dur) => {
       runtimeOverlays.shakeAmp = amp | 0;
-      runtimeOverlays.shakeMs = dur > 0 ? dur : 350;
+      runtimeOverlays.shakeFrames = dur > 0 ? dur : 8;
+      runtimeOverlays.shakeMs = (runtimeOverlays.shakeFrames * 40);
     },
     setFade: (alpha) => {
       runtimeOverlays.fadeAlpha = Math.max(0, Math.min(255, alpha | 0));
@@ -605,7 +616,8 @@ function installNarrativeHosts() {
     playSound: (id, loop) => audio.play(id, !!loop),
     cameraShake: (amp, dur) => {
       runtimeOverlays.shakeAmp = amp | 0;
-      runtimeOverlays.shakeMs = dur > 0 ? dur : 350;
+      runtimeOverlays.shakeFrames = dur > 0 ? dur : 8;
+      runtimeOverlays.shakeMs = (runtimeOverlays.shakeFrames * 40);
     },
     setFade: (alpha) => {
       runtimeOverlays.fadeAlpha = Math.max(0, Math.min(255, alpha | 0));
@@ -693,10 +705,17 @@ function installNarrativeHosts() {
       const d = world.findById(doorId);
       if (d && d.c) d.c[8] = st | 0;
     },
-    applyOutfit: (top, bot, acc) => {
-      if (world.player?.c) {
-        if (top >= 0) world.player.c[1] = top | 0;
+    applyOutfit: (entityId, outfit, portrait, pal) => {
+      const ent = (entityId | 0) === -2 ? world.player : world.findById(entityId);
+      if (!ent?.c) return;
+      const spriteIdx = ent.spriteIdx ?? ent.s ?? (ent === world.player ? (gc.state.playerGender === 0 ? 3 : 2) : 2);
+      ent.c[1] = remapCharOutfit(spriteIdx, outfit | 0);
+      if ((portrait | 0) >= 0) {
+        ent.portraitIdx = portrait | 0;
+        ent.c[2] = portrait | 0;
+        ent.u = portrait | 0;
       }
+      if ((pal | 0) >= 0) ent.c[4] = pal | 0;
     },
     setOutfitGlobalLock: () => {},
     setRoomVariantR: (r) => {
@@ -749,8 +768,13 @@ function installNarrativeHosts() {
       if ((strId | 0) > 0) narrative.openPopup(strId, gc);
     },
     pollPopup: () => dui.mode === 0,
-    startMinigame: (a0, a1) => {
-      gc.startMinigame(a0 >= 20 ? a0 : Math.max(0, a0 | 0), { tutorial: (a1 | 0) === 1, returnState: 15 });
+    startMinigame: (a0, a1, a2, a3, a4) => {
+      const mgId = (a0 | 0) >= 20 ? MG_SUBSTATES.indexOf(a0 | 0) : Math.max(0, Math.min(6, a0 | 0));
+      runtimeOverlays.mgScoreNeed = a1 | 0;
+      runtimeOverlays.mgWinTrigger = a2 | 0;
+      runtimeOverlays.mgFailTrigger = a3 | 0;
+      const tutorial = (a4 | 0) === 1 || (a4 | 0) < 0;
+      gc.startMinigame(mgId, { tutorial, returnState: 15, quickPlay: false });
     },
     pollMinigame: () => gc.state.gameState !== STATE_MINIGAME,
     startWaitWalkTo: (id, tx, ty, mode) => {
@@ -773,16 +797,20 @@ function installNarrativeHosts() {
       e.yQ8 += Math.round((dy << 8) * frac);
       return true;
     },
-    pollChoiceQuiz: (s1, s2, s3) => {
-      const list = [s1, s2, s3].filter((v) => v > 0);
+    pollChoiceQuiz: (s1, s2, s3, s4) => {
+      // Opcode 160/164: arg1/arg2 are the two lines, arg3/arg4 are the result triggers (f.java:2268-2344).
       if (dui.mode === 0 && !runtimeOverlays._choiceOpen) {
         runtimeOverlays._choiceOpen = true;
-        narrative.openChoicePrompt(list[0] ?? 0, list[1] ?? -1, -1, gc);
+        runtimeOverlays._choiceTriggers = [s3 | 0, s4 | 0];
+        narrative.openChoicePrompt(s1 | 0, s2 | 0, -1, gc);
         return false;
       }
       if (dui.mode === 0 && runtimeOverlays._choiceOpen) {
         runtimeOverlays._choiceOpen = false;
-        narrative.script.vars[0] = dui.choiceCursor;
+        const pick = dui.choiceCursor === 1 ? 1 : 0;
+        narrative.script.vars[0] = pick;
+        const trig = runtimeOverlays._choiceTriggers?.[pick] | 0;
+        if (trig > 0) narrative.script?.dispatchAction?.(116, trig);
         return true;
       }
       return false;
@@ -828,7 +856,17 @@ function installNarrativeHosts() {
     roomWarp: (p, q, r, x, y, dir) => {
       const np = p > 0 ? p : gc.state.chapterP;
       const nq = q > 0 ? q : gc.state.roomQ;
-      gc.loadChapterRoom(np, nq, { variantR: r >= 0 ? r : undefined, spawnX: x, spawnY: y, dir });
+      const chapterChange = np !== gc.state.chapterP;
+      ui.pendingLoad = {
+        chapterP: np,
+        roomQ: nq,
+        opts: { variantR: r >= 0 ? r : undefined, spawnX: x, spawnY: y, dir },
+      };
+      gc.transitionTo(4, {
+        loadMode: chapterChange ? 1 : 2,
+        loadTarget: 15,
+        loadTotal: chapterChange ? 107 : 13,
+      });
     },
     onCineAction: () => {},
   };
@@ -977,7 +1015,10 @@ function updateFrame(dtMs) {
   sampleInput();
 
   if (runtimeOverlays.toastMs > 0) runtimeOverlays.toastMs = Math.max(0, runtimeOverlays.toastMs - dtMs);
-  if (runtimeOverlays.shakeMs > 0) runtimeOverlays.shakeMs = Math.max(0, runtimeOverlays.shakeMs - dtMs);
+  if (runtimeOverlays.shakeFrames > 0) {
+    runtimeOverlays.shakeFrames--;
+    runtimeOverlays.shakeMs = runtimeOverlays.shakeFrames * 40;
+  }
   if (runtimeOverlays.transitionTimerMs > 0) runtimeOverlays.transitionTimerMs = Math.max(0, runtimeOverlays.transitionTimerMs - dtMs);
 
   const st = gc.state.gameState;
@@ -1036,9 +1077,11 @@ function updateFrame(dtMs) {
 
 function renderFrame() {
   ctx.save();
-  if (runtimeOverlays.shakeMs > 0 && runtimeOverlays.shakeAmp > 0) {
-    const sx = Math.round((Math.random() - 0.5) * runtimeOverlays.shakeAmp * 2);
-    const sy = Math.round((Math.random() - 0.5) * runtimeOverlays.shakeAmp * 2);
+  if (runtimeOverlays.shakeFrames > 0 && runtimeOverlays.shakeAmp > 0) {
+    // c.java:3356-3362 offsets the camera by a random value in [-K, K] each tick.
+    const k = runtimeOverlays.shakeAmp | 0;
+    const sx = Math.floor(Math.random() * (k * 2 + 1)) - k;
+    const sy = Math.floor(Math.random() * (k * 2 + 1)) - k;
     ctx.translate(sx, sy);
   }
 
@@ -1121,10 +1164,16 @@ async function bootstrap() {
   gc.transitionTo(2); // Original Gameloft Splash -> Loading -> Confirm -> Title -> Main Menu
 
   let last = performance.now();
+  let tickAcc = 0;
   function loop(now) {
-    const dt = Math.min(80, Math.max(0, now - last));
+    tickAcc += Math.max(0, now - last);
     last = now;
-    updateFrame(dt);
+    if (tickAcc > 200) tickAcc = 200;
+    // Original GLLib tick is 40 ms (q.java:25).
+    while (tickAcc >= 40) {
+      updateFrame(40);
+      tickAcc -= 40;
+    }
     renderFrame();
     requestAnimationFrame(loop);
   }
