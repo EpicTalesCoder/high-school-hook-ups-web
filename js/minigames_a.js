@@ -1313,7 +1313,11 @@ export class ArcadeMinigame {
 
     // HUD top & bottom (f.java:13004-13018)
     drawText(f2, ctx, safeStr(gc, 182, "SCORE"), 10, 5, 4, 20);
-    drawText(f2, ctx, String(this.score), 10, 20, 4, 20);
+    const scoreTxt = String(this.score);
+    for (let i = 0; i < scoreTxt.length; i++) {
+      const d = scoreTxt.charCodeAt(i) - 48;
+      drawFrame(ui9, ctx, d === 0 ? 92 : d + 82, 10 + i * 8, 20);
+    }
     drawText(f2, ctx, safeStr(gc, 1708, "LIVES"), 390, 5, 4, 24);
     for (let i = 0; i < this.extraLives; i++) {
       if (!drawFrame(mg37, ctx, 11, 340 + i * 16, 26)) {
