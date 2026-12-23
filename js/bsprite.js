@@ -494,6 +494,10 @@ export class BSprite {
     this._frameCanvasCache.clear();
   }
 
+  getAnimFrameCount(animIdx) {
+    return this.anims?.[animIdx]?.count || 0;
+  }
+
   blendPalette(dstPal, palA, palB, t256, tintRgb = 0) {
     const a = this.basePalettes[palA] || this.palettes[palA];
     const b = this.basePalettes[palB] || this.palettes[palB];
@@ -1005,7 +1009,8 @@ function decodeCharMapArray(bytes) {
   if (!bytes || bytes.length < 3) return null;
   const tag = bytes[0];
   if (tag === 25) { // GLLib serialized short[] LE (pack_03[0])
-    const r = new LeReader(bytes, 1);
+    const r = new LeReader(bytes);
+    r.skip(1);
     const cnt = r.readU16();
     const arr = new Int16Array(cnt);
     for (let i = 0; i < cnt; i++) arr[i] = r.readI16();

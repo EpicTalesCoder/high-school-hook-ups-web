@@ -5,6 +5,7 @@
 //   using real /7[21,41,44,46], /PORTRAITS[0..13]+/13..26, /CHARACTERS, and /3[1..3] BitmapFonts.
 
 import { LeReader, divQ8, roundQ8 } from "./pack_loader.js";
+import { charPaletteForOutfit } from "./world.js";
 
 const TAG_OP = 0x40000000;
 const TAG_HOST_CALL = 0x60000000;
@@ -1814,7 +1815,8 @@ function fontWrap(font, text, maxW) {
   if (!text) return [""];
   if (font && typeof font.wrapText === "function") {
     const out = font.wrapText(text, maxW);
-    return Array.isArray(out) ? out : String(out).split("\n");
+    const arr = Array.isArray(out) ? out : String(out).split("\n");
+    return arr.map((item) => (typeof item === "string" ? item : (item?.text ?? "")));
   }
   const words = text.split(/\s+/);
   const lines = [];
@@ -2383,11 +2385,21 @@ export class DialogUi {
     if (speakerId < 0 || !gc?.sprites?.portrait) return;
     const pSpr = gc.sprites.portrait(speakerId);
     if (!pSpr) return;
-    const gender = gc?.state?.playerGender ?? 0;
-    const flip = (isPlayerSide && speakerId !== 7) || (!isPlayerSide && gender === 1 && speakerId === 7) ? 1 : 0;
+    // Portrait 7 (Lena) naturally faces right; Portraits 0..6,8..13 naturally face left.
+    const flip = isPlayerSide ? (speakerId === 7 ? 1 : 0) : (speakerId === 7 ? 0 : 1);
+    let mm = null;
+    if (gc?.world) {
+      if (isPlayerSide && gc.world.player && gc.world.player.portraitIdx === speakerId) {
+        mm = gc.world.player.c?.[4] ?? 1;
+      } else {
+        const npc = gc.world.findNpcByProfile?.(speakerId);
+        if (npc) mm = npc.c?.[4] ?? 1;
+      }
+      if (mm !== null && pSpr.mmSlots && !pSpr.mmSlots[mm]) mm = null;
+    }
     ctx.save();
     if (!active) ctx.globalAlpha = 0.52;
-    drawFrameSafe(pSpr, ctx, Math.max(0, exprFrame | 0), x, y, 0, flip);
+    drawFrameSafe(pSpr, ctx, Math.max(0, exprFrame | 0), x, y, 0, flip, mm);
     ctx.restore();
   }
 
@@ -2406,10 +2418,10 @@ export class DialogUi {
     const font3 = gc?.sprites?.font3;
     const nowMs = gc?.state?.nowMs ?? 0;
 
-    // Portrait behind speech box matching f.java:10022-10037
+    // Portrait behind speech box matching f.java:9114-9148 & ui9 anim 21/22 (+81 -> y=201)
     if (this.speakerId >= 0) {
-      const px = this.speakerSide === 1 ? 330 : 70;
-      this._drawPortrait(ctx, gc, this.speakerId, this.portraitAnim, px, 118, this.speakerSide === 1, true);
+      const px = this.speakerSide === 1 ? 400 : 0;
+      this._drawPortrait(ctx, gc, this.speakerId, this.portraitAnim, px, 201, this.speakerSide === 1, true);
     }
 
     // Real /7[21] animated dialog frame (a[4])
@@ -2498,37 +2510,33 @@ export class DialogUi {
     const font1 = gc?.sprites?.font1;
     const nowMs = gc?.state?.nowMs ?? 0;
 
-    // Dual portraits with 400ms active highlight cross-fade (f.java:10393-10457)
+    // Dual portraits matching f.java:9860-9895 & 201 bottom anchor
     if (this.convLeftSpeaker >= 0) {
-      this._drawPortrait(ctx, gc, this.convLeftSpeaker, this.convLeftAnim, 72, 118, false, this.convActiveSide === 0);
+      this._drawPortrait(ctx, gc, this.convLeftSpeaker, this.convLeftAnim, 0, 196, false, this.convActiveSide === 0);
     }
     if (this.convRightSpeaker >= 0) {
-      this._drawPortrait(ctx, gc, this.convRightSpeaker, this.convRightAnim, 328, 118, true, this.convActiveSide === 1);
+      this._drawPortrait(ctx, gc, this.convRightSpeaker, this.convRightAnim, 400, 196, true, this.convActiveSide === 1);
     }
 
-    // Real /7[21] Conversation Mood Meter (frames 154, 155, 156, 157, 97)
-    const mx = 128, my = 12, mw = 144, mh = 18;
-    if (!drawFrameSafe(ui9, ctx, 154, 200, 22, 0, 0)) {
-      ctx.fillStyle = "#1c1838";
-      ctx.fillRect(mx, my, mw, mh);
-      ctx.strokeStyle = "#ffffff";
-      ctx.strokeRect(mx + 0.5, my + 0.5, mw - 1, mh - 1);
-    }
+    // Real /7[21] Conversation Mood Meter anchored at (200, 120) per f.java:11340, 11777
+    const mx = 46, my = 21, mw = 294, mh = 10;
+    drawFrameSafe(ui9, ctx, 154, 200, 120, 0, 0);
+    drawFrameSafe(ui9, ctx, 155, 200, 120, 0, 0);
     const ratio = clamp(this.convMoodDisplay / Math.max(1, this.convMoodMax), 0, 1);
-    const fillW = Math.round((mw - 8) * ratio);
-    ctx.fillStyle = this.convMood >= this.convMoodTarget ? "#38c868" : "#e84898";
-    ctx.fillRect(mx + 4, my + 4, fillW, mh - 8);
-    const targetX = mx + 4 + Math.round((mw - 8) * clamp(this.convMoodTarget / Math.max(1, this.convMoodMax), 0, 1));
-    ctx.fillStyle = "#ffd840";
-    ctx.fillRect(targetX - 1, my - 1, 2, mh + 2);
-    drawFrameSafe(ui9, ctx, 157, targetX, my + 9, 0, 0);
+    const fillW = Math.round(mw * ratio);
+    ctx.fillStyle = this.convMood >= this.convMoodTarget ? "#58d400" : "#ff669e";
+    ctx.fillRect(mx, my, fillW, mh);
+    const tRatio = clamp(this.convMoodTarget / Math.max(1, this.convMoodMax), 0, 1);
+    const tOff = Math.round(mw * tRatio);
+    drawFrameSafe(ui9, ctx, 157, 46 + tOff, 120, 0, 0);
+    drawFrameSafe(ui9, ctx, 156, 46 + fillW, 120, 0, 0);
 
     // Feedback banner (BEST / GOOD / BAD / COMPLETE FAILURE)
     if (this.convFeedbackStrId >= 0 && this.convFeedbackTimerMs > 0) {
       const fb = (gc?.packs?.getString(this.convFeedbackStrId) || "").toUpperCase();
       ctx.fillStyle = this.convFeedbackStrId === 1706 ? "#22aa55" : this.convFeedbackStrId === 1704 ? "#dd9911" : "#cc2244";
-      ctx.fillRect(140, 34, 120, 18);
-      fontDraw(font1, ctx, fb, 200, 43, 4, 3);
+      ctx.fillRect(140, 38, 120, 18);
+      fontDraw(font1, ctx, fb, 200, 47, 4, 3);
     }
 
     // Real /7[44] speech bubble panel at (200, 130) (f.java:10459-10462)
@@ -2620,8 +2628,11 @@ export class DialogUi {
       fontDraw(font2, ctx, `${gc?.packs?.getString(1713) || "GOOD:"} ${this.goodCount}`, 180, 108, 0, 17);
       fontDraw(font2, ctx, `${gc?.packs?.getString(1714) || "BAD:"} ${this.badCount}`, 180, 124, 0, 17);
       const g = gc?.state?.playerGender ?? 0;
-      const body = gc?.sprites?.charBody?.(g === 0 ? 3 : 2);
-      drawAnimSafe(body, ctx, this.bestCount > this.goodCount ? 36 : 24, 0, 274, 153, 0, 0);
+      const arch = g === 0 ? 3 : 2;
+      const mm = gc?.world?.player?.c?.[1] ?? (g === 0 ? 12 : 11);
+      const pal = charPaletteForOutfit(arch, mm);
+      const body = gc?.sprites?.charBody?.(arch);
+      drawAnimSafe(body, ctx, this.bestCount > this.goodCount ? 36 : 24, 0, 274, 153, pal, 0, mm);
     } else {
       const lh = Math.max(10, fontLineH(font2, 12));
       for (let i = 0; i < this.lines.length; i++) {
@@ -2642,8 +2653,11 @@ export class DialogUi {
     if (this.levelUpPhase !== 1) return;
 
     const g = gc?.state?.playerGender ?? 0;
-    const body = gc?.sprites?.charBody?.(g === 0 ? 3 : 2);
-    drawAnimSafe(body, ctx, 40, this.boxAFrame % getAnimLenSafe(body, 40), 200, 150, 0, 0);
+    const arch = g === 0 ? 3 : 2;
+    const mm = gc?.world?.player?.c?.[1] ?? (g === 0 ? 12 : 11);
+    const pal = charPaletteForOutfit(arch, mm);
+    const body = gc?.sprites?.charBody?.(arch);
+    drawAnimSafe(body, ctx, 40, this.boxAFrame % getAnimLenSafe(body, 40), 200, 150, pal, 0, mm);
 
     const heading = (gc?.packs?.getString(171) || "LEVEL UP!").toUpperCase();
     fontDraw(font3, ctx, heading, 200, 50, 1, 3);
@@ -2685,9 +2699,32 @@ export class NarrativeEngine {
     this.cineTimerMs = 0;
   }
 
+  get quests() {
+    return this.script.quests;
+  }
+
+  isScriptRunning() {
+    return this.script.running;
+  }
+
+  isCutsceneActive() {
+    return this.script.activeCineCount > 0;
+  }
+
+  triggerScript(id, callerId = -1) {
+    if (id === undefined || id === null || id < 0) return false;
+    if (this.script.enqueueTrigger(id)) return true;
+    this.script.host?.dispatchTrigger?.(id, callerId);
+    return true;
+  }
+
   attachHosts(diaHost, scriptHost) {
     this.dia.setHost(diaHost);
     this.script.setHost(scriptHost);
+  }
+
+  get dialogUi() {
+    return this.dialog;
   }
 
   hasActiveBlocking() {
@@ -2740,14 +2777,47 @@ export class NarrativeEngine {
     void chapterP;
   }
 
-  openDialog(strId, speakerId, anim, genderFlag, gc) {
-    this.dialog.openDialog(strId, speakerId, anim, genderFlag, gc);
+  openDialog(strIdOrGc, speakerId = -1, anim = 0, genderFlag = 0, gc = null) {
+    if (strIdOrGc && typeof strIdOrGc === "object" && !gc) {
+      const realGc = strIdOrGc;
+      const o = (speakerId && typeof speakerId === "object") ? speakerId : {};
+      const sid = o.strId | 0;
+      if (sid <= 0) return;
+      this.dialog.openDialog(sid, o.speakerId ?? -1, o.portraitAnim ?? 0, o.side ?? 0, realGc);
+      realGc?.setSubState?.(1);
+      return;
+    }
+    if ((strIdOrGc | 0) <= 0) return;
+    this.dialog.openDialog(strIdOrGc | 0, speakerId | 0, anim | 0, genderFlag | 0, gc);
     gc?.setSubState?.(1);
   }
 
-  openChoicePrompt(strId0, strId1, speakerId, gc) {
-    this.dialog.openChoicePrompt(strId0, strId1, speakerId, gc);
+  openChoicePrompt(strId0OrGc, strId1 = -1, speakerId = -1, gc = null) {
+    if (strId0OrGc && typeof strId0OrGc === "object" && !gc) {
+      const realGc = strId0OrGc;
+      const list = Array.isArray(strId1) ? strId1 : [];
+      this.dialog.openChoicePrompt(list[0] ?? 0, list[1] ?? -1, typeof speakerId === "number" ? speakerId : -1, realGc);
+      realGc?.setSubState?.(1);
+      return;
+    }
+    this.dialog.openChoicePrompt(strId0OrGc, strId1, speakerId, gc);
     gc?.setSubState?.(1);
+  }
+
+  openPopup(strIdOrGc, maybeIdOrGc = null, gc = null) {
+    const isObj = strIdOrGc && typeof strIdOrGc === "object";
+    const realGc = isObj ? strIdOrGc : (maybeIdOrGc && typeof maybeIdOrGc === "object" ? maybeIdOrGc : gc);
+    const strId = isObj ? (maybeIdOrGc | 0) : (strIdOrGc | 0);
+    if (strId <= 0) return;
+    this.dialog.openDialog(strId, -1, 0, 0, realGc);
+    realGc?.setSubState?.(1);
+  }
+
+  openConversation(slotOrGc, entryId = 0, opts = {}, gc = null) {
+    if (slotOrGc && typeof slotOrGc === "object") {
+      return this.startConversation(entryId | 0, 0, typeof opts === "object" ? opts : {}, slotOrGc);
+    }
+    return this.startConversation(slotOrGc, entryId, opts, gc);
   }
 
   startConversation(diaSlotOrIdx, entryId, opts, gc) {

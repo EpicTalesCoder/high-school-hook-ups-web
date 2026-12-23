@@ -1,23 +1,20 @@
-# High School Hook Ups — Web Port (WIP)
+# High School Hook Ups — 1:1 HTML5 Web Port
 
-Chơi online qua GitHub Pages:
-- Bản v1 (chơi được toàn bộ luồng cơ bản): https://epictalescoder.github.io/high-school-hook-ups-web/
-- Bản v2 tạm (render map & nhân vật trực tiếp từ binary pack gốc): https://epictalescoder.github.io/high-school-hook-ups-web/v2.html
+Chơi trực tiếp trên GitHub Pages (`400×240` pixel-exact Canvas):
+- **Play online:** https://epictalescoder.github.io/high-school-hook-ups-web/
+- **Mã nguồn gốc J2ME dịch ngược & audit GBA:** https://github.com/EpicTalesCoder/high-school-hook-ups-gba
 
-Repo chứa mã J2ME dịch ngược, audit, asset gốc và code GBA WIP: https://github.com/EpicTalesCoder/high-school-hook-ups-gba
+## Đặc điểm 1:1 so với game gốc J2ME
+- **Asset & Font nhị phân gốc (`assets/bin/`):** Giải mã trực tiếp 64 gói nhị phân (`/1` bảng toán học, `/3` bitmap fonts + charmap, `/6` logo, `/7` toàn bộ UI/props/touch/minigames + `/8` module mappings, `/9` ảnh nền, `/TILESETS`, `/CHARACTERS` + `*_MM`, `/PORTRAITS` + `/13../26`, `/DIA`, `/EN`, 6 chương `/55../61` & 9 phòng `/45../53`).
+- **Nhân vật chơi được chuẩn 1:1 (`2` nhân vật):** Lena Maddox (`arch=3, portrait=7`) và Ben Wright (`arch=2, portrait=0`), bàn phím nhập tên `4×7` (`A–Z`).
+- **Thế giới & Kịch bản (`js/tilemap.js`, `js/world.js`, `js/narrative.js`):** Đầy đủ bản đồ Base + Overlay 16×16, A* pathfinding, AI NPC, hệ thống `DiaVm`, `ScriptVm` (bao gồm controller `type=3 E()` / `type=5 F()`), cutscenes, 6 chương truyện & 9 phòng (`Campus`, `Hallway`, `Gym`, `Arcade`, `Art Room`, `Classroom`, `Cafe`, `Prom/Quad`, `Dancehall`).
+- **Giao diện Menu & Pause (`js/ui_menus.js`):** Splash, Title, Loading tips, Main Menu, Character Select, Chapters, Mini-Games, Options, Help, About/Credits, Minimap thật, Pause 6 tab, Conversation meter & Level Up.
+- **Đầy đủ 7 Minigames (`js/minigames_a.js`, `js/minigames_b.js`):** Math Quiz (`F=20`), Arcade Space Shooter (`F=21`), Basketball Challenge (`F=22`), Dance Rhythm (`F=23`), Water Balloon Toss (`F=24`), Six-Queens Chess (`F=25`), History Quiz (`F=26`).
 
-## Trạng thái hiện tại (đang làm dở)
+## Điều khiển
+- **Di chuyển / Chọn:** Phím mũi tên hoặc `WASD` (giữ `Shift` để chạy) / D-Pad cảm ứng
+- **Xác nhận / Tương tác (`A`):** `Enter`, `Space` hoặc `Z` (hỗ trợ click chuột trực tiếp lên màn hình `400×240`)
+- **Quay lại / Thoát (`B`):** `X`
+- **Chuyển tab Menu (`L` / `R`):** `Q` / `E` hoặc `[` / `]`
+- **Pause:** `Esc` hoặc `P` | **Bản đồ (`Map`):** `M` hoặc `Tab` | **Lưu tự động:** `localStorage`
 
-### Đã có
-- **Bản v1 (`index.html`, `js/game.js`, `js/minigames.js`, `assets/img/`, `assets/data/`, `assets/audio/`):** chạy được menu, chọn 2 nhân vật (Lena Maddox / Ben Wright), di chuyển trong 9 phòng, hội thoại và 7 minigame (dùng asset tóm gọn/UI CSS).
-- **Engine 1:1 mới (chưa nối hoàn chỉnh):**
-  - `assets/bin/*` (64 pack nhị phân + `manifest.json`)
-  - `js/pack_loader.js`, `js/audio.js` (đã qua 16 test Node)
-  - `js/bsprite.js`, `js/tilemap.js`, `js/world.js`, `js/narrative.js`, `js/ui_menus.js` (đã viết theo [`WEB_1TO1_CONTRACT.md`](WEB_1TO1_CONTRACT.md))
-  - `v2.html` + `js/main_v2.js` (bản xem thử map, tileset đủ màu, nhân vật ghép từ sprite gốc; phím mũi tên đi, `Shift` chạy, `1-9` đổi phòng, `Q/E` đổi chương, `G` đổi Lena/Ben)
-
-### Còn thiếu / lỗi chưa sửa
-- `js/minigames_a.js` (Math, Arcade, Basketball, History — 1:1)
-- `js/minigames_b.js` (Dance, Balloon, 6-Queens — 1:1)
-- `js/main.js` hoàn chỉnh nối `ui_menus.js`, `narrative.js`, `world.js`, `minigames_a.js`, `minigames_b.js` vào `index.html`
-- Một số ô tile đen và vị trí spawn/tự chuyển phòng trong `v2.html` chưa chỉnh xong

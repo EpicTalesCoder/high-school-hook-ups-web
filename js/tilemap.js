@@ -225,6 +225,14 @@ export class TilemapEngine {
     };
   }
 
+  get width() {
+    return this.w;
+  }
+
+  get height() {
+    return this.h;
+  }
+
   _drawLayer(ctx, layer, ts, camX, camY, viewW, viewH) {
     if (!ctx || !layer || !ts) return;
     const cx = Math.round(camX);
@@ -243,10 +251,12 @@ export class TilemapEngine {
         if (tid === 255 || tid >= ts.frames.length) continue;
         const attr = layer.attrs[rowOff + tx] & 3;
         const sx = tx * TILE_SIZE - cx;
-        // Cached full-color tile frame canvas with exact H/V flip (0..3)
+        // Cached full-color tile frame canvas with exact h.java:699-704 flip anchor compensation
         const entry = ts.getFrameCanvas(tid, pal, attr, null);
         if (entry) {
-          ctx.drawImage(entry.canvas, sx + entry.ox, sy + entry.oy);
+          const dx = sx + ((attr & 1) ? TILE_SIZE : 0) + entry.ox;
+          const dy = sy + ((attr & 2) ? TILE_SIZE : 0) + entry.oy;
+          ctx.drawImage(entry.canvas, dx, dy);
         }
       }
     }

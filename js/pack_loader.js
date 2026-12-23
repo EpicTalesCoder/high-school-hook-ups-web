@@ -15,8 +15,10 @@ const utf8Decoder = new TextDecoder("utf-8", { fatal: false });
 export class LeReader {
   constructor(data, offset = 0, byteLength = undefined) {
     if (data instanceof Uint8Array) {
-      this.bytes = data;
-      this.view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+      const start = offset | 0;
+      const len = byteLength === undefined ? (data.byteLength - start) : byteLength;
+      this.bytes = start === 0 && len === data.byteLength ? data : data.subarray(start, start + len);
+      this.view = new DataView(data.buffer, data.byteOffset + start, len);
     } else if (data instanceof ArrayBuffer) {
       this.bytes = new Uint8Array(data, offset, byteLength);
       this.view = new DataView(data, offset, byteLength);

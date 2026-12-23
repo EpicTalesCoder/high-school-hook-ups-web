@@ -1231,19 +1231,18 @@ function getAnimFrameCount(spr, animIdx) {
 
 function getAnimDurationMs(spr, animIdx, frameIdx) {
   if (!spr) return 132;
+  if (typeof spr.getAnimFrameDurationMs === "function") {
+    return spr.getAnimFrameDurationMs(animIdx, frameIdx);
+  }
   if (typeof spr.getAnimFrameDuration === "function") {
     const t = spr.getAnimFrameDuration(animIdx, frameIdx);
-    return t > 0 ? t * 66 : 0;
-  }
-  if (typeof spr.getFrameDuration === "function") {
-    const t = spr.getFrameDuration(animIdx, frameIdx);
     return t > 0 ? t * 66 : 0;
   }
   if (spr.anims && spr.aframes && spr.anims[animIdx]) {
     const a = spr.anims[animIdx];
     if (frameIdx < 0 || frameIdx >= a.count) return 0;
     const af = spr.aframes[a.first + frameIdx];
-    return af ? Math.max(1, af.duration || 2) * 66 : 0;
+    return af ? Math.max(1, af.dur || af.duration || 2) * 66 : 0;
   }
   return 132;
 }
@@ -1588,7 +1587,7 @@ export class WorldEngine {
 
     // Load tilemap graphics + collision grid via TilemapEngine
     if (gc.tilemap && typeof gc.tilemap.loadRoom === "function") {
-      gc.tilemap.loadRoom(this.roomQ, this.variantR, this.chapterP);
+      gc.tilemap.loadRoom(this.roomQ, this.variantR, gc.state?.storyO ?? 0, this.chapterP);
     }
 
     // Reserve actor slot 0 for player (f.java:3900)
@@ -1596,6 +1595,7 @@ export class WorldEngine {
 
     // Parse chapter [0] entities for (roomQ || Q==10 global)
     const chapRecords = [];
+    let fallbackPlayerArgs = null;
     if (chapBytes) {
       const r = new LeReader(chapBytes);
       let sectionQ = -2;
@@ -1617,10 +1617,14 @@ export class WorldEngine {
           const nParams = r.readI16();
           const args = [op, id, x, y];
           for (let i = 0; i < nParams; i++) args.push(r.readI16());
-          if (op === 15 && sectionQ === defaultQ && !this.player) {
-            const pEnt = this.spawnEntity(1, args, gc);
-            this.player = pEnt;
-            this.actorList[0] = pEnt;
+          if (op === 15) {
+            if (sectionQ === this.roomQ && !this.player) {
+              const pEnt = this.spawnEntity(1, args, gc);
+              this.player = pEnt;
+              this.actorList[0] = pEnt;
+            } else if (sectionQ === defaultQ && !fallbackPlayerArgs) {
+              fallbackPlayerArgs = args;
+            }
           } else if (sectionQ === this.roomQ || sectionQ === 10) {
             chapRecords.push(args);
           }
@@ -1628,14 +1632,20 @@ export class WorldEngine {
       }
     }
 
+    if (!this.player && fallbackPlayerArgs) {
+      const pEnt = this.spawnEntity(1, fallbackPlayerArgs, gc);
+      this.player = pEnt;
+      this.actorList[0] = pEnt;
+    }
+
     // Ensure player exists even on quick-play rooms or chapters without matching op=15
     if (!this.player) {
       const bodyIdx = this.gender === 0 ? 3 : 2;
-      const outfit = this.gender === 0 ? 12 : 11;
+      const outfit = this.gender === 0 ? 0 : 0;
       const portIdx = this.gender === 0 ? 7 : 0;
       const px = opts.spawnX ?? 400;
       const py = opts.spawnY ?? 300;
-      const fallbackArgs = [15, -2, px, py, 3, 12, 7, 0, 1, 2, 11, 0, 0, 1];
+      const fallbackArgs = [15, -2, px, py, 3, outfit, 7, 1, 0, 2, outfit, 0, 1, 0];
       this.player = this.spawnEntity(1, fallbackArgs, gc);
       this.player.spriteIdx = bodyIdx;
       this.player.c[1] = outfit;
@@ -1673,11 +1683,15 @@ export class WorldEngine {
       }
     }
 
-    // Ensure system camera entity (p=13), tilemap proxy (p=10), quest arrow (p=18)
+    // Ensure system camera entity (p=13), quest arrow (p=18, hidden until active quest)
     this.cameraEnt = this.spawnEntity(1, [13, -199, 802, 274], gc);
     this.cameraEnt.depthW = 0;
     this.camera.setTarget(-2);
     this.questArrow = this.spawnEntity(2, [18, -100, 0, 0, 0, -1, 0, 0], gc);
+    if (this.questArrow) {
+      this.questArrow.hidden = true;
+      this.questArrow.bodyAnim = -1;
+    }
 
     // Apply requested spawn position (from warp or saved game)
     if (typeof opts.spawnX === "number" && typeof opts.spawnY === "number") {
@@ -1713,11 +1727,6 @@ export class WorldEngine {
     this.camera.snapTo(this.player.xQ8, this.player.yQ8, true, mapW * TILE_SIZE, mapH * TILE_SIZE, zones);
     this.updateAllScreenPos();
 
-    // Also load room/chapter scripts into narrative VM if attached
-    if (gc.narrative && typeof gc.narrative.loadChapterRoom === "function") {
-      gc.narrative.loadChapterRoom(this.chapterP, this.roomQ);
-    }
-
     // Trigger room BGM (f.java:744 ar[])
     const bgmId = ROOM_BGM[this.roomQ];
     if (bgmId >= 0 && gc.audio) gc.audio.play(bgmId, true);
@@ -1726,9 +1735,12 @@ export class WorldEngine {
       chapterP: this.chapterP,
       roomQ: this.roomQ,
       variantR: this.variantR,
+      spawnWarpId: this.spawnWarpId,
       actorCount: this.actorList.length,
       triggerCount: this.triggerList.length,
       camZoneCount: this.camZones.length,
+      actorIds: this.actorList.map((e) => (e ? e.id : -1)),
+      trigEntityIds: this.triggerList.map((e) => (e ? e.id : -1)),
     };
   }
 
@@ -2022,6 +2034,79 @@ export class WorldEngine {
   findById(entityId) {
     if (entityId === -2) return this.player;
     return this.entitiesById.get(entityId) || null;
+  }
+
+  get entities() {
+    return Array.from(this.entitiesById.values());
+  }
+
+  get camX() { return this.camera.camX; }
+  set camX(v) { this.camera.xQ8 = (v | 0) << 8; }
+  get camY() { return this.camera.camY; }
+  set camY(v) { this.camera.yQ8 = (v | 0) << 8; }
+
+  triggerEntityController(entityId, scriptVm, gc = this._lastGc) {
+    const e = this.findById(entityId);
+    if (!e) return false;
+    if (e.type === 3) {
+      if (e.c[0] === 0) {
+        let count = 0;
+        for (let k = 1; k < 13 && e.c[k] !== 0; k++) count++;
+        if (count <= 0) return true;
+        let pick = gc?.packs?.rng ? gc.packs.rng.nextRange(0, count) : 0;
+        const actNpc = this.findById(this.activeNpcId);
+        if (actNpc && actNpc.type === 4) pick = Math.abs(actNpc.id) % count;
+        const target = e.c[pick + 1];
+        if (target) scriptVm?.dispatchAction?.(116, target);
+        return true;
+      }
+      let idxVal = 0;
+      const sel = e.c[0];
+      if (sel === 1) idxVal = scriptVm?.storyProgress ?? 0;
+      else if (sel === 2) idxVal = this.gender | 0;
+      else if (sel >= 3 && sel <= 9) idxVal = scriptVm?.vars?.[sel - 3] ?? 0;
+      else if (sel >= 11 && sel <= 18) idxVal = scriptVm?.vars?.[sel - 4] ?? 0;
+      else if (sel === 19) idxVal = (this.chapterP - 11) + 1;
+      else if (sel === 20) idxVal = 1;
+      else if (sel === 21) idxVal = scriptVm?.vars?.[15] ?? 0;
+      else if (sel === 22) idxVal = scriptVm?.vars?.[16] ?? 0;
+      while (idxVal >= 0) {
+        if (idxVal + 1 >= e.c.length || e.c[idxVal + 1] === 0) {
+          idxVal--;
+          continue;
+        }
+        if (this.chapterP === 15 && e.id === 675 && this.disguiseToggle) idxVal = 0;
+        scriptVm?.dispatchAction?.(116, e.c[idxVal + 1]);
+        break;
+      }
+      return true;
+    }
+    if (e.type === 5) {
+      const sel = e.c[0];
+      const op = e.c[1];
+      const rhs = e.c[2];
+      const onTrue = e.c[3];
+      const onFalse = e.c[4];
+      let val = 0;
+      if (sel === 0) val = gc?.packs?.rng ? gc.packs.rng.nextRange(0, 100) : 0;
+      else if (sel === 1) val = scriptVm?.storyProgress ?? 0;
+      else if (sel === 2) val = this.gender | 0;
+      else if (sel >= 3 && sel <= 9) val = scriptVm?.vars?.[sel - 3] ?? 0;
+      else if (sel === 10) val = ((gc?.save?.achievementsMask ?? 0) >>> (e.c[5] | 0)) & 1;
+      else if (sel >= 11 && sel <= 18) val = scriptVm?.vars?.[sel - 4] ?? 0;
+      else if (sel === 19) val = (this.chapterP - 11) + 1;
+      else if (sel === 20) val = 1;
+      else if (sel === 21) val = scriptVm?.vars?.[15] ?? 0;
+      else if (sel === 22) val = scriptVm?.vars?.[16] ?? 0;
+      let out = 0;
+      if (op === 0) out = val === rhs ? onTrue : onFalse;
+      else if (op === 1) out = val !== rhs ? onTrue : onFalse;
+      else if (op === 2) out = val < rhs ? onTrue : onFalse;
+      else if (op === 3) out = val > rhs ? onTrue : onFalse;
+      if (out !== 0) scriptVm?.dispatchAction?.(116, out);
+      return true;
+    }
+    return false;
   }
 
   findNpcByProfile(profileIdx) {
@@ -3472,7 +3557,7 @@ export class WorldEngine {
           break;
         }
         case 18: { // Quest arrow
-          if (ui9) {
+          if (ui9 && e.bodyAnim >= 28) {
             ctx.save();
             ctx.globalAlpha = Math.max(0.25, Math.min(1, this.questArrowAlphaMs / 150));
             drawSpriteAnimFrame(ctx, ui9, e.bodyAnim, e.bodyFrame, sx, sy, 0, 0);
@@ -3486,6 +3571,7 @@ export class WorldEngine {
           break;
         }
         case 24:
+          if (e.c[0] !== 0) break; // Floor shooting spots (c[0] === 1) are invisible in J2ME (c.java:1750)
         case 25: {
           const spr = this.propSprites[e.spriteIdx];
           if (spr) drawSpriteAnimFrame(ctx, spr, e.bodyAnim, e.bodyFrame, sx, sy, 0, 0);

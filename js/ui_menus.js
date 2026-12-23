@@ -219,7 +219,7 @@ export class UiMenus {
       this.menuBgCanvas = c;
     }
     if (!this.titleCanvas && gc.packs?.decodeImg04) {
-      const img = gc.packs.decodeImg04(0);
+      const img = gc.packs.decodeImg04("img_04_0");
       if (img && img.rgba) {
         const c = document.createElement("canvas");
         c.width = img.w;
@@ -314,7 +314,8 @@ export class UiMenus {
     const ui10 = gc.sprites?.ui10;
     const mOff = PANEL_ANIM_OFFSET[st] || 0;
     const animId = 8 + mOff;
-    const aframe = Math.floor(this.panelAnimMs / 120) % 4;
+    const animCnt = Math.max(1, ui9?.anims?.[animId]?.count || 1);
+    const aframe = Math.floor(this.panelAnimMs / 120) % animCnt;
     if (!drawSpriteAnim(ui9, ctx, animId, aframe, 200, cy, 0, 0)) {
       ctx.fillStyle = "rgba(32,24,62,0.92)";
       ctx.fillRect(90, cy - 92, 220, 184);
@@ -329,7 +330,7 @@ export class UiMenus {
     const clipH = rect[1];
     const listCenterY = clipTop + (clipH >> 1);
 
-    // Original side ornament (e(0, headerY) at f.java:6679-6685)
+    // Original side ornament (e(0, headerY) at f.java:6318-6324)
     drawSpriteFrame(ui9, ctx, 78, 58, headerY, 0, 0);
     drawSpriteFrame(ui10, ctx, 4, 58, headerY, 0, 0);
 
@@ -341,6 +342,7 @@ export class UiMenus {
 
   drawMenuList(gc, ctx, items, labels, cursor, scroll, centerY, clipTop, clipH, rowStep = 28, lockedFn = null) {
     const ui11 = gc.sprites?.ui11;
+    const ui9 = gc.sprites?.ui9;
     const font2 = gc.sprites?.font2;
     const visible = Math.max(1, Math.floor(clipH / rowStep));
     const maxScroll = Math.max(0, items.length - visible);
@@ -352,6 +354,9 @@ export class UiMenus {
     ctx.rect(86, clipTop, 228, clipH);
     ctx.clip();
 
+    const isPause = gc.state.gameState === 12;
+    const pauseBarBase = 8 + (Math.max(0, this.pauseTab - 1) << 1);
+
     for (let i = 0; i < visible && sc + i < items.length; i++) {
       const idx = sc + i;
       const y = Math.round(startY + i * rowStep);
@@ -359,28 +364,34 @@ export class UiMenus {
       const isLocked = lockedFn ? lockedFn(idx, items[idx]) : false;
       const pal = idx % 5;
 
-      // Original /7[32] button bar (f.java:4643, 4756-4763)
-      if (!drawSpriteFrame(ui11, ctx, isSel ? 1 : 0, 200, y, pal, 0)) {
+      if (ui11) {
+        if (isPause) {
+          drawSpriteFrame(ui11, ctx, pauseBarBase + (isSel ? 1 : 0), 200, y, 0, 0);
+        } else {
+          // Exact f.java:4515-4610: cycling ui11 /7[32] palettes + selection highlight ribbon
+          const fIdx = isSel ? Math.min(2, Math.floor(this.panelAnimMs / 90) % 3) : 2;
+          drawSpriteFrame(ui11, ctx, fIdx, 200, y, pal, 0);
+          if (isSel) {
+            drawSpriteFrame(ui11, ctx, pal + 3, 200, y, 0, 0);
+          }
+        }
+      } else {
         ctx.fillStyle = isSel ? "#f04da3" : "rgba(62,48,108,0.85)";
         ctx.fillRect(108, y - 11, 184, 22);
-        if (isSel) {
-          ctx.strokeStyle = "#ffd152";
-          ctx.lineWidth = 1.5;
-          ctx.strokeRect(108, y - 11, 184, 22);
-        }
-      } else if (isSel) {
-        drawSpriteFrame(ui11, ctx, pal + 3, 200, y, 0, 0);
       }
 
       const textPal = isLocked ? 2 : (isSel ? 0 : 1);
       const txt = String(labels[idx]).toUpperCase();
       drawBitmapText(font2, ctx, txt, 200, y, textPal, 3);
+      if (isLocked && ui9) {
+        drawSpriteFrame(ui9, ctx, 11, 122, y, 0, 0);
+      }
     }
     ctx.restore();
 
     if (items.length > visible) {
-      drawSpriteFrame(gc.sprites?.ui9, ctx, 11, 200, clipTop + 6, 0, 0);
-      drawSpriteFrame(gc.sprites?.ui9, ctx, 11, 200, clipTop + clipH - 6, 0, 2);
+      drawSpriteFrame(gc.sprites?.touch36, ctx, 70, 200, clipTop + 6, 0, 0);
+      drawSpriteFrame(gc.sprites?.touch36, ctx, 72, 200, clipTop + clipH - 6, 0, 0);
     }
   }
 
@@ -547,9 +558,16 @@ export class UiMenus {
         this.helpPage++;
         gc.audio?.play(10, false);
       } else if (inp.pointerJustDown) {
-        if (inp.pointerX < 100 && this.helpPage > 0) this.helpPage--;
-        else if (inp.pointerX > 300 && this.helpPage < 10) this.helpPage++;
-        else gc.transitionTo(this.helpCaller === 12 ? 12 : 6);
+        if (hitRect(inp.pointerX, inp.pointerY, 96, 150, 64, 52) && this.helpPage > 0) {
+          this.helpPage--;
+          gc.audio?.play(10, false);
+        } else if (hitRect(inp.pointerX, inp.pointerY, 240, 150, 64, 52) && this.helpPage < 10) {
+          this.helpPage++;
+          gc.audio?.play(10, false);
+        } else {
+          gc.audio?.play(10, false);
+          gc.transitionTo(this.helpCaller === 12 ? 12 : 6);
+        }
       }
       return;
     }
@@ -652,12 +670,12 @@ export class UiMenus {
         return;
       }
       if (inp.pointerJustDown) {
-        if (hitRect(inp.pointerX, inp.pointerY, 96, 48, 96, 118)) {
-          if (this.charIdx === 0) { this.kbOpen = true; }
+        if (hitRect(inp.pointerX, inp.pointerY, 108, 48, 88, 104)) {
+          if (this.charIdx === 0) { this.kbOpen = true; this.kbCursor = 27; }
           else { this.charIdx = 0; gc.state.playerGender = 0; this.nameBuf = safeStr(gc, 560, "Lena"); }
           gc.audio?.play(11, false);
-        } else if (hitRect(inp.pointerX, inp.pointerY, 208, 48, 96, 118)) {
-          if (this.charIdx === 1) { this.kbOpen = true; }
+        } else if (hitRect(inp.pointerX, inp.pointerY, 204, 48, 88, 104)) {
+          if (this.charIdx === 1) { this.kbOpen = true; this.kbCursor = 27; }
           else { this.charIdx = 1; gc.state.playerGender = 1; this.nameBuf = safeStr(gc, 559, "Ben"); }
           gc.audio?.play(11, false);
         }
@@ -699,20 +717,20 @@ export class UiMenus {
 
     if (inp.pointerJustDown) {
       const kbX = this.charIdx === 0 ? 93 : 5;
-      const cellW = 32;
-      const cellH = 30;
+      const cellW = 43;
+      const cellH = 40;
       for (let i = 0; i < 28; i++) {
         const rr = Math.floor(i / 7);
         const cc = i % 7;
         const x = kbX + cc * cellW;
-        const y = 8 + rr * cellH;
+        const y = rr * cellH;
         if (hitRect(inp.pointerX, inp.pointerY, x, y, cellW - 2, cellH - 2)) {
           this.kbCursor = i;
           this.pressKbCell(gc, i);
           return;
         }
       }
-      if (hitRect(inp.pointerX, inp.pointerY, 260, 184, 128, 30) && this.nameBuf.length >= 2) {
+      if (hitRect(inp.pointerX, inp.pointerY, 286, 178, 108, 36) && this.nameBuf.length >= 2) {
         this.confirmNewCharacter(gc);
       }
       return;
@@ -799,9 +817,32 @@ export class UiMenus {
           return;
         }
       }
+      if (this.pauseTab !== 0 && !this.pauseInspectFriend) {
+        // touch36 57/59/55 nav cluster anchored at (325, 110)
+        if (hitRect(inp.pointerX, inp.pointerY, 310, 82, 42, 44)) {
+          this.pauseCursor = (this.pauseCursor + cnt - 1) % cnt;
+          gc.audio?.play(10, false);
+          return;
+        }
+        if (hitRect(inp.pointerX, inp.pointerY, 310, 132, 42, 44)) {
+          this.pauseCursor = (this.pauseCursor + 1) % cnt;
+          gc.audio?.play(10, false);
+          return;
+        }
+        if (this.pauseTab === 3 && hitRect(inp.pointerX, inp.pointerY, 260, 165, 52, 42)) {
+          const own = gc.state.playerGender === 0 ? 7 : 0;
+          if (this.pauseCursor !== own && ((gc.save.friendProfilesMask >> this.pauseCursor) & 1)) {
+            this.pauseInspectFriend = true;
+            this.pauseFriendIdx = this.pauseCursor;
+            this.pauseFriendPage = 0;
+            gc.audio?.play(11, false);
+          }
+          return;
+        }
+      }
       if (this.pauseTab === 0) {
         for (let i = 0; i < PAUSE_MENU_IDS.length; i++) {
-          if (hitRect(inp.pointerX, inp.pointerY, 108, 52 + i * 31, 184, 26)) {
+          if (hitRect(inp.pointerX, inp.pointerY, 108, 52 + i * 29, 184, 25)) {
             this.pauseCursor = i;
             this.activatePauseMenu(gc, PAUSE_MENU_IDS[i]);
             return;
@@ -935,7 +976,7 @@ export class UiMenus {
     } else if (st === 2) {
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, W, H);
-      if (!drawSpriteFrame(gc.sprites?.logo6, ctx, 0, 200, 120, 0, 0)) {
+      if (!drawSpriteFrame(gc.sprites?.logo6, ctx, 0, 106, 95, 0, 0)) {
         ctx.fillStyle = "#111";
         ctx.font = "bold 24px sans-serif";
         ctx.textAlign = "center";
@@ -1003,31 +1044,30 @@ export class UiMenus {
 
   drawWrappedLines(font, ctx, text, x, y, maxW, pal, anchor) {
     const lines = font?.wrapText ? font.wrapText(text, maxW) : String(text).split("\n");
-    const lh = font?.lineHeight ? font.lineHeight() : 14;
+    const lh = font?.lineStep ? font.lineStep() : (font?.lineHeight ? font.lineHeight() : 14);
     for (let i = 0; i < lines.length; i++) {
       const ly = y + i * lh;
       if (ly < -20 || ly > H + 20) continue;
-      drawBitmapText(font, ctx, lines[i], x, ly, pal, anchor);
+      const lineTxt = typeof lines[i] === "string" ? lines[i] : (lines[i]?.text ?? "");
+      drawBitmapText(font, ctx, lineTxt, x, ly, pal, anchor);
     }
   }
 
   drawLoading(gc, ctx) {
-    this.ensureBgCache(gc);
-    if (this.menuBgCanvas) ctx.drawImage(this.menuBgCanvas, 0, 0);
-    else { ctx.fillStyle = "#1a1236"; ctx.fillRect(0, 0, W, H); }
+    const shell = this.drawMenuShell(gc, ctx, 4, 115, safeStr(gc, 36, "LOADING..."));
+    this.drawWrappedLines(gc.sprites?.font2, ctx, this.loadTipText, 200, Math.max(shell.clipTop + 6, 65), 175, 0, 17);
 
-    drawBitmapText(gc.sprites?.font3 || gc.sprites?.font2, ctx, safeStr(gc, 36, "LOADING...").toUpperCase(), 200, 32, 0, 3);
-    this.drawWrappedLines(gc.sprites?.font2, ctx, this.loadTipText, 200, 74, 330, 0, 17);
-
-    // Progress bar + animated mascot
-    const pct = this.loadTotal > 0 ? this.loadStep / this.loadTotal : 1;
-    ctx.fillStyle = "rgba(0,0,0,0.55)";
-    ctx.fillRect(80, 184, 240, 14);
-    ctx.fillStyle = "#f04da3";
-    ctx.fillRect(82, 186, Math.round(236 * pct), 10);
-    ctx.strokeStyle = "#ffd152";
-    ctx.strokeRect(80, 184, 240, 14);
-    drawSpriteAnim(gc.sprites?.ui10, ctx, 26, Math.floor(this.panelAnimMs / 90) % 4, 80 + Math.round(240 * pct), 174, 0, 0);
+    const ui9 = gc.sprites?.ui9;
+    // Original loading plaque & mascot (ui9 frame 160 + anim 26 at (200, 240))
+    drawSpriteFrame(ui9, ctx, 160, 200, 240, 0, 0);
+    const pct = this.loadTotal > 0 ? Math.min(1, this.loadStep / this.loadTotal) : 1;
+    const barW = Math.round(140 * pct);
+    if (barW > 0) {
+      ctx.fillStyle = "#ffd152";
+      ctx.fillRect(130, 232, barW, 4);
+    }
+    const anim26Cnt = Math.max(1, ui9?.anims?.[26]?.count || 1);
+    drawSpriteAnim(ui9, ctx, 26, Math.floor(this.panelAnimMs / 90) % anim26Cnt, 200, 240, 0, 0);
   }
 
   drawCharSelect(gc, ctx) {
@@ -1038,57 +1078,74 @@ export class UiMenus {
     const f3 = gc.sprites?.font3 || f2;
 
     if (!this.kbOpen) {
-      drawBitmapText(f3, ctx, safeStr(gc, 155, "SELECT CHARACTER").toUpperCase(), 200, 24, 0, 3);
-      // Selection arrow over active character (f.java:18250-18252, 18302, 18320)
-      drawSpriteAnim(ui9, ctx, 27, Math.floor(this.panelAnimMs / 100) % 4, this.charIdx === 0 ? 152 : 248, 56, 0, 0);
+      this.drawMenuShell(gc, ctx, 7, 102, safeStr(gc, 155, "SELECT CHARACTER"));
+      // Selection arrow over active character (f.java:17151-17154)
+      const anim27Cnt = Math.max(1, ui9?.anims?.[27]?.count || 1);
+      drawSpriteAnim(ui9, ctx, 27, Math.floor(this.panelAnimMs / 100) % anim27Cnt, this.charIdx === 0 ? 152 : 248, 68, 0, 0);
 
-      // EXACTLY 2 playable characters: Lena (3, x=152) & Ben (2, x=248)
+      // EXACTLY 2 playable characters: Lena (arch=3, mm=12, x=152) & Ben (arch=2, mm=11, x=248)
       const frame = Math.floor(this.panelAnimMs / 120) % 6;
       const lena = gc.sprites?.charBody?.(3);
       const ben = gc.sprites?.charBody?.(2);
-      if (lena) drawSpriteAnim(lena.sprite, ctx, 1, frame, 152, 134, 0, 0, lena.mm);
-      if (ben) drawSpriteAnim(ben.sprite, ctx, 1, frame, 248, 134, 0, 0, ben.mm);
+      const lenaSpr = lena?.sprite || lena;
+      const benSpr = ben?.sprite || ben;
+      if (lenaSpr) drawSpriteAnim(lenaSpr, ctx, 1, frame, 152, 134, 0, 0, 12);
+      if (benSpr) drawSpriteAnim(benSpr, ctx, 1, frame, 248, 134, 0, 0, 11);
 
       const bio = expandSimple(safeStr(gc, this.charIdx === 0 ? 1119 : 1120, ""), gc);
-      this.drawWrappedLines(f2, ctx, bio, 200, 152, 356, 0, 17);
-      drawBitmapText(f2, ctx, "L/R PICK  •  A CONFIRM  •  B BACK", 200, 224, 2, 3);
+      this.drawWrappedLines(f2, ctx, bio, 200, 158, 344, 0, 17);
+      ctx.fillStyle = "rgba(255,250,240,0.92)";
+      ctx.fillRect(34, 216, 332, 18);
+      ctx.strokeStyle = "#8a6d50";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(34.5, 216.5, 331, 17);
+      drawBitmapText(f2, ctx, "D-PAD PICK  •  A CONFIRM  •  B BACK", 200, 225, 0, 3);
     }
 
-    // Active portrait in side corner (f.java:18446)
+    // Active portrait in side corner (f.java:17337): Lena [7] at (0, 201), Ben [0] at (400, 201), mm=1
     const pIdx = this.charIdx === 0 ? 7 : 0;
     const port = gc.sprites?.portrait?.(pIdx);
-    if (port && !this.kbOpen) {
-      drawSpriteAnim(port.sprite, ctx, 0, 0, this.charIdx === 0 ? 52 : 348, 128, 0, this.charIdx === 0 ? 0 : 1, port.mm);
+    const portSpr = port?.sprite || port;
+    if (portSpr) {
+      const mm = portSpr.mmSlots && portSpr.mmSlots[1] ? 1 : (port?.mm ?? null);
+      drawSpriteFrame(portSpr, ctx, 0, this.charIdx === 0 ? 0 : 400, 201, 0, 0, mm);
     }
 
     if (this.kbOpen) {
-      // Original 4x7 A-Z keyboard from /7[47] (f.java:1052-1092)
+      // Exact 4x7 A-Z keyboard from /7[47] (f.java:943-979)
       const kb37 = gc.sprites?.kb37;
       const kbX = this.charIdx === 0 ? 93 : 5;
       for (let i = 0; i < 28; i++) {
         const rr = Math.floor(i / 7);
         const cc = i % 7;
-        const x = kbX + cc * 32 + 16;
-        const y = 10 + rr * 30 + 14;
+        const x = kbX + cc * 43 + 5;
+        const y = rr * 40 + 5;
         const sel = i === this.kbCursor;
         if (i < 26 && kb37) {
           drawSpriteFrame(kb37, ctx, i * 2 + (sel ? 1 : 0), x, y, 0, 0);
         } else {
-          ctx.fillStyle = sel ? "#f04da3" : "#2d2156";
-          ctx.fillRect(x - 14, y - 12, 28, 24);
+          ctx.fillStyle = sel ? "#f04da3" : "#fffaf0";
+          ctx.fillRect(x, y, 38, 35);
           ctx.strokeStyle = sel ? "#ffd152" : "#7e6bc4";
-          ctx.strokeRect(x - 14, y - 12, 28, 24);
-          drawBitmapText(f2, ctx, i < 26 ? String.fromCharCode(65 + i) : (i === 26 ? "<-" : "OK"), x, y, 0, 3);
+          ctx.lineWidth = sel ? 2 : 1;
+          ctx.strokeRect(x + 0.5, y + 0.5, 37, 34);
+          drawBitmapText(f2, ctx, i < 26 ? String.fromCharCode(65 + i) : (i === 26 ? "<-" : "OK"), x + 19, y + 17, sel ? 4 : 0, 3);
         }
       }
 
       const namePrompt = safeStr(gc, 1721, "NAME: ") + this.nameBuf + ((Math.floor(gc.state.nowMs) & 256) ? "_" : "");
-      ctx.fillStyle = "rgba(20,14,44,0.88)";
-      ctx.fillRect(10, 180, 380, 34);
+      ctx.fillStyle = "rgba(255,250,240,0.94)";
+      ctx.fillRect(6, 178, 388, 36);
+      ctx.strokeStyle = "#8a6d50";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(6.5, 178.5, 387, 35);
+      drawBitmapText(f2, ctx, namePrompt, 16, 196, 0, 6);
+      ctx.fillStyle = this.nameBuf.length >= 2 ? "#e84a9e" : "#8b7da6";
+      ctx.fillRect(290, 182, 98, 28);
       ctx.strokeStyle = "#ffd152";
-      ctx.strokeRect(10, 180, 380, 34);
-      drawBitmapText(f2, ctx, namePrompt, 20, 197, 0, 6);
-      drawBitmapText(f2, ctx, "START / OK", 324, 197, 2, 3);
+      ctx.lineWidth = 1;
+      ctx.strokeRect(290.5, 182.5, 97, 27);
+      drawBitmapText(f2, ctx, "OK", 339, 196, 4, 3);
     }
   }
 
@@ -1139,7 +1196,12 @@ export class UiMenus {
       const mask = gc.save?.friendProfilesMask || 0;
       if (this.pauseInspectFriend) {
         const p = gc.sprites?.portrait?.(this.pauseFriendIdx);
-        if (p) drawSpriteAnim(p.sprite, ctx, 0, 0, 66, 118, 0, 0, p.mm);
+        const pSpr = p?.sprite || p;
+        if (pSpr) {
+          const mm = pSpr.mmSlots && pSpr.mmSlots[1] ? 1 : (p?.mm ?? null);
+          const flip = this.pauseFriendIdx === 7 ? 0 : 1;
+          drawSpriteFrame(pSpr, ctx, 0, 0, 201, 0, flip, mm);
+        }
         const base = 1128 + (this.pauseFriendIdx === 13 ? 12 : this.pauseFriendIdx) * 7;
         drawBitmapText(f2, ctx, safeStr(gc, base, ""), 130, 68, 0, 20);
         this.drawWrappedLines(f1 || f2, ctx, safeStr(gc, base + 1 + this.pauseFriendPage * 2, ""), 130, 96, 220, 0, 20);
@@ -1174,23 +1236,30 @@ export class UiMenus {
       this.drawWrappedLines(f1 || f2, ctx, safeStr(gc, 1225 + (this.pauseCursor << 1), ""), 50, 190, 284, 0, 20);
     }
 
-    if (this.pauseTab !== 0 && !this.pauseInspectFriend) {
-      drawSpriteFrame(gc.sprites?.touch36, ctx, 57, 174, 224, 0, 0);
-      drawSpriteFrame(gc.sprites?.touch36, ctx, 59, 226, 224, 0, 0);
+    if (this.pauseTab !== 0 && this.pauseTab !== 1 && !this.pauseInspectFriend) {
+      drawSpriteFrame(gc.sprites?.touch36, ctx, 57, 325, 110, 0, 0);
+      drawSpriteFrame(gc.sprites?.touch36, ctx, 59, 325, 110, 0, 0);
+      if (this.pauseTab === 3) {
+        const own = gc.state.playerGender === 0 ? 7 : 0;
+        const mask = gc.save?.friendProfilesMask || 0;
+        if (this.pauseCursor !== own && ((mask >> this.pauseCursor) & 1)) {
+          drawSpriteFrame(gc.sprites?.touch36, ctx, 55, 325, 110, 0, 0);
+        }
+      }
     }
   }
 
   drawHelp(gc, ctx) {
-    const shell = this.drawMenuShell(gc, ctx, 24, 115, safeStr(gc, 70, "HELP"));
+    const shell = this.drawMenuShell(gc, ctx, 24, 120, safeStr(gc, 70, "HELP"));
     this.drawWrappedLines(
-      gc.sprites?.font1 || gc.sprites?.font2,
+      gc.sprites?.font2 || gc.sprites?.font1,
       ctx,
       expandSimple(safeStr(gc, 913 + this.helpPage, ""), gc),
-      200, shell.clipTop + 10, 208, 0, 17
+      113, shell.clipTop + 4, 175, 0, 20
     );
-    drawBitmapText(gc.sprites?.font2, ctx, `${this.helpPage + 1} / 11`, 200, 222, 0, 3);
-    drawSpriteFrame(gc.sprites?.touch36, ctx, 57, 160, 222, 0, 0);
-    drawSpriteFrame(gc.sprites?.touch36, ctx, 59, 240, 222, 0, 0);
+    drawBitmapText(gc.sprites?.font2, ctx, `${this.helpPage + 1}/11`, 200, 174, 0, 17);
+    if (this.helpPage > 0) drawSpriteFrame(gc.sprites?.touch36, ctx, 63, 128, 181, 0, 0);
+    if (this.helpPage < 10) drawSpriteFrame(gc.sprites?.touch36, ctx, 61, 272, 181, 0, 0);
   }
 
   drawConfirm(gc, ctx) {
@@ -1209,53 +1278,108 @@ export class UiMenus {
   }
 
   drawMinimap(gc, ctx) {
-    ctx.fillStyle = "#120c26";
-    ctx.fillRect(0, 0, W, H);
+    this.ensureBgCache(gc);
+    if (this.menuBgCanvas) ctx.drawImage(this.menuBgCanvas, 0, 0);
+    else { ctx.fillStyle = "#120c26"; ctx.fillRect(0, 0, W, H); }
+
     const tm = gc.tilemap;
     if (!tm) return;
+    const ui9 = gc.sprites?.ui9;
     const mw = tm.width || 60;
     const mh = tm.height || 40;
-    const sc = Math.min(368 / mw, 188 / mh);
-    const ox = (W - mw * sc) / 2;
-    const oy = 32 + (192 - mh * sc) / 2;
+    const viewX = 54, viewY = 23, viewW = 293, viewH = 161;
+    const sc = Math.max(2, Math.min(viewW / mw, viewH / mh));
+    const ox = viewX + (viewW - mw * sc) / 2;
+    const oy = viewY + (viewH - mh * sc) / 2;
 
-    drawBitmapText(gc.sprites?.font2, ctx, safeStr(gc, 1109 + (gc.state.roomQ - 1), `ROOM ${gc.state.roomQ}`).toUpperCase(), 200, 16, 0, 3);
-    ctx.fillStyle = "#2d4c84";
-    ctx.fillRect(ox, oy, mw * sc, mh * sc);
-    ctx.fillStyle = "#120f1e";
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(viewX, viewY, viewW, viewH);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(viewX, viewY, viewW, viewH);
+    ctx.clip();
+
     for (let ty = 0; ty < mh; ty++) {
       for (let tx = 0; tx < mw; tx++) {
+        ctx.fillStyle = tm.getTileColor ? tm.getTileColor(tx, ty) : "#2d4c84";
+        ctx.fillRect(ox + tx * sc, oy + ty * sc, Math.ceil(sc), Math.ceil(sc));
         if (tm.isSolidTile?.(tx, ty)) {
+          ctx.fillStyle = "rgba(0,0,0,0.28)";
           ctx.fillRect(ox + tx * sc, oy + ty * sc, Math.ceil(sc), Math.ceil(sc));
         }
       }
     }
-    const px = gc.world?.getPlayerTileX?.() ?? 0;
-    const py = gc.world?.getPlayerTileY?.() ?? 0;
-    ctx.fillStyle = "#ff4ea6";
-    ctx.fillRect(ox + px * sc - 2.5, oy + py * sc - 2.5, 5, 5);
+
+    // NPC and quest markers from original minimap (ui9[68], ui9[62], ui9[70])
+    const entities = gc.world?.entities || [...(gc.world?.entitiesById?.values() || [])];
+    for (let i = 0; i < entities.length; i++) {
+      const e = entities[i];
+      if (!e || e.type !== 4 || e.hidden || e.c?.[17] !== 1) continue;
+      const nx = ox + ((e.xQ8 >> 8) / 16) * sc;
+      const ny = oy + ((e.yQ8 >> 8) / 16) * sc;
+      if (!drawSpriteFrame(ui9, ctx, 68, nx, ny, 0, 0)) {
+        ctx.fillStyle = "#56d6ff";
+        ctx.fillRect(nx - 2, ny - 2, 4, 4);
+      }
+    }
+
+    const px = ox + (gc.world?.getPlayerTileX?.() ?? 0) * sc;
+    const py = oy + (gc.world?.getPlayerTileY?.() ?? 0) * sc;
+    if (!drawSpriteFrame(ui9, ctx, 70, px, py, 0, 0)) {
+      ctx.fillStyle = "#ff4ea6";
+      ctx.fillRect(px - 2.5, py - 2.5, 5, 5);
+    }
+    ctx.restore();
+
+    drawSpriteFrame(ui9, ctx, 67, 200, 120, 0, 0);
+    drawBitmapText(gc.sprites?.font3 || gc.sprites?.font2, ctx, safeStr(gc, 785, "MAP").toUpperCase(), 200, 6, 0, 17);
+    drawBitmapText(gc.sprites?.font3 || gc.sprites?.font2, ctx, safeStr(gc, 1109 + (gc.state.roomQ - 1), `ROOM ${gc.state.roomQ}`).toUpperCase(), 200, 214, 0, 3);
   }
 
   drawHud(gc, ctx) {
     const ui9 = gc.sprites?.ui9;
-    const ui10 = gc.sprites?.ui10;
-    // Original HUD rep bar (f.java:12513)
-    drawSpriteFrame(ui9, ctx, 96, 62, 16, 0, 0);
+    // Exact f.java:11747, 11887, 12087-12155 HUD reputation bar anchored at (200, 120)
+    drawSpriteFrame(ui9, ctx, 96, 200, 120, 0, 0);
     const rep = gc.world?.reputation;
     if (rep) {
       const pct = computeRepPct(rep.xpDisplay ?? 0, rep.level ?? 0);
-      ctx.fillStyle = "rgba(0,0,0,0.6)";
-      ctx.fillRect(10, 8, 78, 7);
-      const col = REP_BAR_COLORS[Math.min(REP_BAR_COLORS.length - 1, Math.floor((pct * REP_BAR_COLORS.length) / 100))];
-      ctx.fillStyle = col;
-      ctx.fillRect(11, 9, Math.round((76 * pct) / 100), 5);
-      drawBitmapText(gc.sprites?.font1 || gc.sprites?.font2, ctx, `LV ${rep.level ?? 0}`, 98, 12, 0, 6);
+      const fillW = Math.round((137 * pct) / 100);
+      if (fillW > 0) {
+        const rows = [
+          "#16ac00", "#79de00", "#9effbc", "#79de00", "#79de00",
+          "#79de00", "#79de00", "#79de00", "#55c300", "#16ac00",
+        ];
+        for (let r = 0; r < 10; r++) {
+          ctx.fillStyle = rows[r];
+          ctx.fillRect(21, 14 + r, fillW, 1);
+        }
+      }
+      const tipX = Math.max(21 + fillW, 12);
+      drawSpriteFrame(ui9, ctx, 97, tipX, 120, 0, 0);
+      const lv = Math.max(0, rep.level ?? 0);
+      const d10 = Math.floor(lv / 10);
+      const d1 = lv % 10;
+      if (d10 > 0) {
+        drawSpriteFrame(ui9, ctx, 112 + d10, 13, 120, 0, 0);
+        drawSpriteFrame(ui9, ctx, 112 + d1, 18, 120, 0, 0);
+      } else {
+        drawSpriteFrame(ui9, ctx, 112 + d1, 17, 120, 0, 0);
+      }
     }
-    // Corner touch menu button (f.java:1126-1133)
-    drawSpriteFrame(ui10, ctx, 135, 16, 224, 0, 0);
-    // Room indicator top-right
+    // Corner touch menu button in ui9 frame 135 anchored at (200, 120) -> (3, 201)
+    drawSpriteFrame(ui9, ctx, 135, 200, 120, 0, 0);
+    // Room indicator top-right with crisp cream pill for legibility
     const rName = safeStr(gc, 1109 + (gc.state.roomQ - 1), `ROOM ${gc.state.roomQ}`);
-    drawBitmapText(gc.sprites?.font1 || gc.sprites?.font2, ctx, rName, 392, 12, 0, 10);
+    const fHud = gc.sprites?.font1 || gc.sprites?.font2;
+    const rw = fHud?.measureWidth ? fHud.measureWidth(rName) : rName.length * 7;
+    const pw = Math.max(44, rw + 12);
+    ctx.fillStyle = "rgba(255,250,240,0.88)";
+    ctx.fillRect(395 - pw, 5, pw, 15);
+    ctx.strokeStyle = "#604a32";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(395.5 - pw, 5.5, pw - 1, 14);
+    drawBitmapText(fHud, ctx, rName, 389, 12, 0, 10);
   }
 
   drawCredits(gc, ctx) {
