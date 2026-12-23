@@ -90,6 +90,20 @@ The only remaining item is audio timbre: the port plays the converted WAV tracks
 - [x] **medium** — About/credits scroll starts with the title at the bottom and does not substitute `MIDlet-Version` into `%s0` (`EN:100`). See `docs/audit/75_about.png`. Original `C(int)` `f.java:19443-19504`. **Fixed: `%s0` is replaced with manifest version `1.1.6`.**
 - [x] **medium** — Pause Objectives/Friends/Achievements chrome is close, but a locked achievement still shows the first achievement blurb (`Beat Max, the racer.`) under the locked rows. Original hides or replaces locked descriptions. See `docs/audit/77_pause5.png`. Friends correctly use original `EN:1715` `Profile Locked` (`docs/audit/77_pause3.png`). Objectives on a fresh chapter-1 run show empty dashes (`docs/audit/77_pause1.png`). **Fixed: locked achievement rows no longer show the unlocked blurb.**
 
+## QA round 2 (`main` @ `6962cc7`, FreeJ2ME capture is ground truth)
+
+- [x] **blocker** — After the chapter 1 intro, free roam stayed in `subState=1`, so the player could not move. Dialog close cleared that state only when the script had already stopped. **Fixed: closing a dialog returns `subState` to 0.**
+- [x] **blocker** — Gate dialog put Lena on the right and drew the portrait over the name plate. Capture puts Lena on the left and Dad on the right, with each portrait bottom on the dialog bar and the HUD still visible. **Fixed.**
+- [x] **high** — Car cutscene drew road arrows. Capture shows cyan `SKIP` (`/7[46]` frame 78) at the bottom-left and the green pause button (frame 67) at the bottom-right. Left softkey `Q` skips. **Fixed.**
+- [x] **blocker** — Chapters hid `BOO!`. Capture shows FIRST DAY, MAKEOVER, BOO!, BE MY VALENTINE. FIRST DAY stays grey on a campus save. The back button is clickable. **Fixed.**
+- [x] **high** — Menus pre-highlighted row 0. Capture shows only the left color tabs until the first key press. **Fixed for main menu, confirms, chapters, minigames, and pause home.**
+- [x] **medium** — Main menu down arrow sat below the notebook, and the pencil had an extra shadow. **Fixed.**
+- [x] **high** — Free-roam HUD missed the `0%` button, the objective arrow, and the green pause button, and drew a backpack. **Fixed.**
+- [x] **high** — Character select and name entry used the cream speech bubble. Capture uses a white box with a pink bar, a left portrait, and the name plate on the right. Name cursor reads `Lena_`. **Fixed.**
+- [x] **medium** — Pause home used a yellow selected bar and teal text. Capture uses olive labels and no highlight until a key press. Diary cards are centered, and the diary has a back button. About has the back button. **Fixed.**
+- [x] **low** — Chapter loading quote keeps the `\^new school\^` bold markers. Calendar still uses the SEP 10 digit frames.
+- [x] **low** — Balloon lock (item 14) was left unchanged, as requested.
+
 ## QA side-by-side (`main` @ `2bd82ba`, FreeJ2ME, 400×240)
 
 - [x] **high** — Bitmap font word gaps were stretched (`NEW   GAME`). Space width used the 16px space module. Original space width is `i.f(spaceFrame, 0)`, the first frame-module x offset (`i.java:1783`, `i.java:699-701`). Glyph advance uses the same offset (`i.java:2314-2316`). **Fixed: space width is 3 and letter advance follows the frame x offset. About now draws `Version 1.1.6` and `www.gameloft.com`.**
