@@ -1943,7 +1943,8 @@ export class DialogUi {
       gc?.packs,
       true
     );
-    this.lines = fontWrap(font, stripInlineIcons(this.textExpanded).replace(/(^|[^\\])_/g, "$1"), maxW);
+    // Keep \[sprite|pal|anim] so BitmapFont can reserve width and draw the /7[31] icon.
+    this.lines = fontWrap(font, this.textExpanded.replace(/(^|[^\\])_/g, "$1"), maxW);
     const lh = Math.max(9, fontLineH(font, 11));
     this.linesPerPage = Math.max(1, Math.floor(boxH / lh));
     this.totalPages = Math.max(1, Math.ceil(this.lines.length / this.linesPerPage));
@@ -2489,9 +2490,11 @@ export class DialogUi {
     let drawn = 0;
     for (let ln = start; ln < end; ln++) {
       const line = typeof this.lines[ln] === "string" ? this.lines[ln] : String(this.lines[ln]?.text ?? "");
-      const part = this.revealMs >= this.revealDurationMs
+      let part = this.revealMs >= this.revealDurationMs
         ? line
         : line.slice(0, Math.max(0, visChars - drawn));
+      const openIcon = part.lastIndexOf("\\[");
+      if (openIcon !== -1 && part.indexOf("]", openIcon) === -1) part = part.slice(0, openIcon);
       if (part) {
         fontDraw(font2, ctx, part, 10, 168 + (ln - start) * lh, 0, 0);
       }

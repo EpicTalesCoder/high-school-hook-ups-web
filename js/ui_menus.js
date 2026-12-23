@@ -403,7 +403,7 @@ export class UiMenus {
 
     if (st === 2) {
       // Splash Logo (State 2)
-      if (this.panelAnimMs >= 2200 || inp.aP || inp.startP || inp.pointerJustDown) {
+      if (this.panelAnimMs >= 4000 || inp.aP || inp.startP || inp.pointerJustDown) {
         gc.transitionTo(4, { loadMode: 0, loadTarget: 25, loadTotal: 15, confirmKind: 1 });
       }
       return;

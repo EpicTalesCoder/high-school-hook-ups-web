@@ -844,9 +844,11 @@ function loadSpritePackEntry(packPath, idx) {
 function buildSprites() {
   const fontCharmap = packs.openPackEntry("/3", 0);
   const fx21 = loadSpritePackEntry("/7", 44);
-  const font1 = new BitmapFont(loadSpritePackEntry("/3", 1), fontCharmap, fx21);
-  const font2 = new BitmapFont(loadSpritePackEntry("/3", 2), fontCharmap, fx21);
-  const font3 = new BitmapFont(loadSpritePackEntry("/3", 3), fontCharmap, fx21);
+  // Dialog icons are \[sprite|pal|anim] and draw from a[15] = /7[31] (f.java:2739, f.java:89).
+  const fx15 = loadSpritePackEntry("/7", 31);
+  const font1 = new BitmapFont(loadSpritePackEntry("/3", 1), fontCharmap, fx15);
+  const font2 = new BitmapFont(loadSpritePackEntry("/3", 2), fontCharmap, fx15);
+  const font3 = new BitmapFont(loadSpritePackEntry("/3", 3), fontCharmap, fx15);
   const mg36 = loadSpritePackEntry("/7", 36);
   const fontMath = mg36 ? new BitmapFont(mg36, packs.openPackEntry("/7", 35), null) : font3;
 
@@ -865,7 +867,7 @@ function buildSprites() {
       return itemChapterSprites[idx] || itemChapterSprites[0];
     },
     fx14: loadSpritePackEntry("/7", 30),
-    fx15: loadSpritePackEntry("/7", 31),
+    fx15,
     ui11: loadSpritePackEntry("/7", 32),
     props17: loadSpritePackEntry("/7", 33),
     mg34: loadSpritePackEntry("/7", 34),
