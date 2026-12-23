@@ -3288,7 +3288,7 @@ export class WorldEngine {
       e.hidden = true;
       return;
     }
-    const qSlot = gc?.save?.activeQuestSlot ?? -1;
+    const qSlot = gc?.narrative?.script?.primaryQuestSlot ?? gc?.save?.activeQuestSlot ?? -1;
     const qArr = gc?.save?.quests?.[qSlot];
     if (qSlot < 0 || !qArr || qArr[5] === 1) {
       e.hidden = true;

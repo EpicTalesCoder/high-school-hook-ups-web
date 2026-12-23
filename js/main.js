@@ -1052,19 +1052,17 @@ function updateFrame(dtMs) {
   if (st === 15) {
     // World Exploration, Narrative, Cutscenes & HUD shortcuts
     if ((narrative.dialogUi?.mode ?? 0) !== 0 || narrative.isCutsceneActive() || narrative.isScriptRunning()) {
-      if (narrative.isCutsceneActive() && input.pointerJustDown) {
-        if (hitRect(input.pointerX, input.pointerY, 140, 180, 50, 40)) {
-          narrative.script?.endForegroundCinematic?.();
-        } else if (hitRect(input.pointerX, input.pointerY, 210, 180, 50, 40)) {
-          gc.transitionTo(12);
-          return;
-        }
+      if (narrative.isCutsceneActive() && (input.lP || (input.pointerJustDown && hitRect(input.pointerX, input.pointerY, 4, 202, 58, 34)))) {
+        narrative.script?.endForegroundCinematic?.();
+      } else if (narrative.isCutsceneActive() && input.pointerJustDown && hitRect(input.pointerX, input.pointerY, 360, 200, 36, 36)) {
+        gc.transitionTo(12);
+        return;
       }
       narrative.update(gc, dtMs);
       world.update(gc, dtMs);
       return;
     }
-    if (input.startP || (input.pointerJustDown && hitRect(input.pointerX, input.pointerY, 0, 196, 46, 44))) {
+    if (input.startP || (input.pointerJustDown && hitRect(input.pointerX, input.pointerY, 360, 200, 36, 36))) {
       audio.play(10, false);
       gc.transitionTo(12);
       return;
@@ -1106,15 +1104,15 @@ function renderFrame() {
     ctx.fillStyle = "#000000";
     ctx.fillRect(0, 0, W, H);
     world.render(ctx, gc);
-    if (!narrative.isCutsceneActive() && (narrative.dialogUi?.mode ?? 0) === 0) {
+    if (!narrative.isCutsceneActive()) {
       ui.drawHud(gc, ctx);
     }
     narrative.draw(ctx, gc);
     if (narrative.isCutsceneActive()) {
-      // Cutscene chrome: skip frame 63 at (165, 201), pause frame 62 at (235, 201) (f.java:6585-6591).
+      // Capture: cyan SKIP at bottom-left, round green pause at bottom-right. /7[46] frames 78 and 67.
       const touch36 = gc.sprites?.touch36;
-      touch36?.drawFrame?.(ctx, 63, 165, 201, 0, 0, null);
-      touch36?.drawFrame?.(ctx, 62, 235, 201, 0, 0, null);
+      touch36?.drawFrame?.(ctx, 78, 0, 239, 0, 0, null);
+      touch36?.drawFrame?.(ctx, 67, 400, 240, 0, 0, null);
     }
 
     if (runtimeOverlays.chapterBannerMs > 0) {

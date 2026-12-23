@@ -1963,7 +1963,8 @@ export class DialogUi {
     this.choiceCursor = 0;
     this.choiceRects = [];
     this.speakerId = speakerId;
-    this.speakerSide = this._isPlayerSpeaker(speakerId, gc) ? 1 : 0;
+    // Capture: Lena's portrait is on the left, the other speaker on the right.
+    this.speakerSide = this._isPlayerSpeaker(speakerId, gc) ? 0 : 1;
     this.speakerNameStrId = speakerId >= 0 ? 563 + speakerId : -1;
     this.portraitAnim = portraitAnim | 0;
     this.portraitGenderFlag = genderFlag | 0;
@@ -1982,7 +1983,8 @@ export class DialogUi {
     this.choiceCursor = 0;
     this.choiceScroll = 0;
     this.speakerId = speakerId;
-    this.speakerSide = this._isPlayerSpeaker(speakerId, gc) ? 1 : 0;
+    // Capture: Lena's portrait is on the left, the other speaker on the right.
+    this.speakerSide = this._isPlayerSpeaker(speakerId, gc) ? 0 : 1;
     this.speakerNameStrId = speakerId >= 0 ? 563 + speakerId : -1;
     this.boxState = 2;
     this.revealMs = this.revealDurationMs;
@@ -2397,7 +2399,8 @@ export class DialogUi {
     const pSpr = gc.sprites.portrait(speakerId);
     if (!pSpr) return;
     // Portrait 7 (Lena) naturally faces right; Portraits 0..6,8..13 naturally face left.
-    const flip = isPlayerSide ? (speakerId === 7 ? 1 : 0) : (speakerId === 7 ? 0 : 1);
+    // Left-side portraits face right; right-side portraits face left.
+    const flip = isPlayerSide ? (speakerId === 7 ? 0 : 1) : (speakerId === 7 ? 1 : 0);
     let mm = null;
     if (gc?.world) {
       if (isPlayerSide && gc.world.player && gc.world.player.portraitIdx === speakerId) {
@@ -2440,10 +2443,15 @@ export class DialogUi {
 
     if (this.boxState !== 2) return;
 
-    // Portrait is drawn after the speech box so the bar does not cover it (f.java:10021-10036, anchor y = portrait.b - 39).
+    // Portrait bottom sits on the dialog bar's top edge. Player stays left, other speaker right.
     if (this.speakerId >= 0) {
       const px = this.speakerSide === 1 ? 400 : 0;
-      this._drawPortrait(ctx, gc, this.speakerId, this.portraitAnim, px, 201, this.speakerSide === 1, true);
+      const pSpr = gc?.sprites?.portrait?.(this.speakerId);
+      const spr = pSpr?.sprite || pSpr;
+      const bounds = spr?.getFrameBounds ? spr.getFrameBounds(Math.max(0, this.portraitAnim | 0), 0, null) : null;
+      const barTop = 158;
+      const py = bounds ? barTop - bounds.maxY : barTop;
+      this._drawPortrait(ctx, gc, this.speakerId, this.portraitAnim, px, py, this.speakerSide === 0, true);
     }
 
     // Speaker name header (f.java:10038-10062)
@@ -2894,8 +2902,8 @@ export class NarrativeEngine {
         if (sub === 9 && gc?.world?.reputation) {
           gc.world.reputation.completeLevelUp();
         }
-        // Opcode 154 polls until F leaves 7, so a finished conversation must clear sub-state even while the script is running.
-        if (sub === 7 || sub === 8) {
+        // Dialog uses F=1. Closing it must return to free roam even if the script already ended on the same frame.
+        if (sub === 1 || sub === 7 || sub === 8) {
           gc?.setSubState?.(0);
         } else if (sub !== 0 && sub !== 27 && !this.script.running) {
           gc?.setSubState?.(0);
