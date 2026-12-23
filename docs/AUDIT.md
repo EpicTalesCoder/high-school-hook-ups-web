@@ -114,7 +114,7 @@ Worst blockers for a full playthrough:
 
 ## Water Balloon Toss (`F=24`)
 
-- [ ] **high** — Top-right 16 pips draw `ui9` frames `73`/`74` as solid black stars (`docs/audit/40_mg_balloon.png`). Original draws the same frame ids at `(290,50)` stepping −25 px (`f.java:15618-15642`); the frame ids match, so the black stars are a palette / module-mapping / anchor bug. After a hit, two pips become hollow outlines (`docs/audit/41_mg_balloon_after_input.png`).
+- [ ] **medium** — Top-right pips use `ui9` frames `73`/`74` at the original positions (`f.java:15618-15642`). Decoding those frames shows an empty black star and a filled star, so the black pips match the sprite data. Hit/miss rules and lane targets still need a full 16-throw pass (`docs/audit/40_mg_balloon.png`, `docs/audit/41_mg_balloon_after_input.png`).
 - [ ] **high** — After input, the courtyard camera jumped and walking targets were not clearly visible on the two lanes (`docs/audit/41_mg_balloon_after_input.png`). Original: 16 targets, 2 lanes, aim `90±22°` (`f.java:14659-14742`, `15109-15662`).
 - [ ] **medium** — Accuracy / result slide exists in code but was not reached in the short launch test.
 
@@ -124,7 +124,7 @@ Worst blockers for a full playthrough:
 
 ## History Quiz (`F=26`)
 
-- [ ] **high** — History quick-play unlocks achievement `5` only on a perfect 10/10 and only when `!quickPlay`. Original unlocks achievement `1` (`Total bookworm`) when quick-play score `> 20224` (`>79%`) (`f.java:8470-8475`).
+- [x] **high** — History quick-play unlocks achievement `5` only on a perfect 10/10 and only when `!quickPlay`. Original unlocks achievement `1` (`Total bookworm`) when quick-play score `> 20224` (`>79%`) (`f.java:8470-8475`). **Fixed in minigames A PR.**
 - [ ] **medium** — Question UI launches with `EN` trivia (`docs/audit/40_mg_history.png`). Same shared quiz engine as Math; full grade pass not completed here.
 
 ## Audio

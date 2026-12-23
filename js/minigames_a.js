@@ -289,7 +289,7 @@ export class QuizMinigame {
       grade,
       won: grade <= 3,
       rewardXp: this.correctCount * 10,
-      unlockAchievementId: this.isHistory && !this.quickPlay && this.correctCount === 10 ? 5 : -1,
+      unlockAchievementId: this.isHistory && this.quickPlay && Math.trunc((this.correctCount / 10) * 100 * 256) > 20224 ? 1 : -1,
       quickPlay: this.quickPlay,
     });
   }
