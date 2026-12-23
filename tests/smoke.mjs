@@ -79,6 +79,7 @@ try {
   for (let i = 0; i < 40; i++) {
     const st = await state();
     if (st.gameState === 3) break;
+    if (st.gameState === 25) await press("ArrowDown", 80);
     await press("Enter", 120);
   }
   let st = await state();
@@ -100,7 +101,11 @@ try {
 
   await press("Enter"); // open keyboard for Lena
   await press("Enter"); // confirm default name
-  await page.waitForTimeout(400);
+  for (let i = 0; i < 40; i++) {
+    st = await state();
+    if (st.gameState === 15) break;
+    await page.waitForTimeout(80);
+  }
   st = await state();
   if (st.gameState !== 15) fail(`expected chapter 1 world, got state ${st.gameState}`);
   if (st.chapterP !== 11) fail(`expected chapter 11, got ${st.chapterP}`);

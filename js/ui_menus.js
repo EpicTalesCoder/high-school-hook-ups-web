@@ -264,7 +264,7 @@ export class UiMenus {
       if (opts.caller) this.helpCaller = opts.caller;
     } else if (st === 25) {
       this.confirmKind = opts.confirmKind ?? this.confirmKind;
-      this.confirmCursor = this.confirmKind === 6 ? 1 : 0;
+      this.confirmCursor = this.confirmKind === 6 ? 1 : -1;
     } else if (st === 21) {
       const mw = gc.tilemap?.width || 60;
       const mh = gc.tilemap?.height || 40;
@@ -304,13 +304,21 @@ export class UiMenus {
     return PANEL_RECTS[0];
   }
 
-  drawMenuShell(gc, ctx, st, cy, titleStr) {
+  drawBackButton(gc, ctx) {
+    // Right softkey aI=-4 draws /7[46] frame 41 at (400, 239) (f.java:4241-4246).
+    drawSpriteFrame(gc.sprites?.touch36, ctx, 41, 400, 239, 0, 0);
+  }
+
+  drawMenuShell(gc, ctx, st, cy, titleStr, showOrnament = true) {
     this.ensureBgCache(gc);
-    if (this.menuBgCanvas) {
-      ctx.drawImage(this.menuBgCanvas, 0, 0);
-    } else {
-      ctx.fillStyle = "#1d1438";
-      ctx.fillRect(0, 0, W, H);
+    const confirmOverScene = st === 25 && (this.confirmKind === 1 || this.confirmKind === 3 || this.confirmKind === 4);
+    if (!confirmOverScene) {
+      if (this.menuBgCanvas) {
+        ctx.drawImage(this.menuBgCanvas, 0, 0);
+      } else {
+        ctx.fillStyle = "#1d1438";
+        ctx.fillRect(0, 0, W, H);
+      }
     }
 
     const ui9 = gc.sprites?.ui9;
@@ -334,8 +342,10 @@ export class UiMenus {
     const listCenterY = clipTop + (clipH >> 1);
 
     // Original side ornament (e(0, headerY) at f.java:6318-6324)
-    drawSpriteFrame(ui9, ctx, 78, 58, headerY, 0, 0);
-    drawSpriteFrame(ui10, ctx, 4, 58, headerY, 0, 0);
+    if (showOrnament) {
+      drawSpriteFrame(ui9, ctx, 78, 58, headerY, 0, 0);
+      drawSpriteFrame(ui10, ctx, 4, 58, headerY, 0, 0);
+    }
 
     if (titleStr) {
       drawBitmapText(gc.sprites?.font3 || gc.sprites?.font2, ctx, titleStr.toUpperCase(), 200, headerY, 0, 3);
@@ -343,11 +353,11 @@ export class UiMenus {
     return { headerY, clipTop, clipH, listCenterY };
   }
 
-  drawMenuList(gc, ctx, items, labels, cursor, scroll, centerY, clipTop, clipH, rowStep = 28, lockedFn = null) {
+  drawMenuList(gc, ctx, items, labels, cursor, scroll, centerY, clipTop, clipH, rowStep = 28, lockedFn = null, visibleCap = 0, showLockDots = true) {
     const ui11 = gc.sprites?.ui11;
     const ui9 = gc.sprites?.ui9;
     const font2 = gc.sprites?.font2;
-    const visible = Math.max(1, Math.floor(clipH / rowStep));
+    const visible = visibleCap > 0 ? visibleCap : Math.max(1, Math.floor(clipH / rowStep));
     const maxScroll = Math.max(0, items.length - visible);
     const sc = Math.max(0, Math.min(maxScroll, scroll));
     const startY = centerY - ((Math.min(items.length, visible) - 1) * rowStep) / 2;
@@ -369,32 +379,37 @@ export class UiMenus {
 
       if (ui11) {
         if (isPause) {
-          drawSpriteFrame(ui11, ctx, pauseBarBase + (isSel ? 1 : 0), 200, y, 0, 0);
+          // Pause home uses equal bars; selection is the colored tab only (f.java:19301-19305, f.java:4774-4781).
+          drawSpriteFrame(ui11, ctx, pauseBarBase, 200, y, 0, 0);
+          if (isSel) drawSpriteFrame(ui11, ctx, 9 + ((this.pauseTab - 1) << 1), 200, y, 0, 0);
         } else {
-          // Exact f.java:4515-4610: cycling ui11 /7[32] palettes + selection highlight ribbon
-          const fIdx = isSel ? Math.min(2, Math.floor(this.panelAnimMs / 90) % 3) : 2;
-          drawSpriteFrame(ui11, ctx, fIdx, 200, y, pal, 0);
+          // Unselected anim 0 is the gray bar. Selected anim 2 draws the enlarged bar, then frame pal+3 (f.java:4749-4763, f.java:4806-4812).
           if (isSel) {
+            drawSpriteAnim(ui11, ctx, 2, 0, 200, y, pal, 0);
             drawSpriteFrame(ui11, ctx, pal + 3, 200, y, 0, 0);
+          } else {
+            drawSpriteAnim(ui11, ctx, 0, 0, 200, y, pal, 0);
           }
         }
       } else {
-        ctx.fillStyle = isSel ? "#f04da3" : "rgba(62,48,108,0.85)";
+        ctx.fillStyle = "rgba(62,48,108,0.85)";
         ctx.fillRect(108, y - 11, 184, 22);
       }
 
-      const textPal = isLocked ? 2 : (isSel ? 0 : 1);
+      const textPal = isPause ? 1 : (isLocked ? 2 : (isSel ? 0 : 1));
       const txt = String(labels[idx]).toUpperCase();
       drawBitmapText(font2, ctx, txt, 200, y, textPal, 3);
-      if (isLocked && ui9) {
+      if (isLocked && ui9 && showLockDots) {
         drawSpriteFrame(ui9, ctx, 11, 122, y, 0, 0);
       }
     }
     ctx.restore();
 
-    if (items.length > visible) {
-      drawSpriteFrame(gc.sprites?.touch36, ctx, 70, 200, clipTop + 6, 0, 0);
-      drawSpriteFrame(gc.sprites?.touch36, ctx, 72, 200, clipTop + clipH - 6, 0, 0);
+    if (sc > 0) {
+      drawSpriteFrame(gc.sprites?.touch36, ctx, 70, 200, clipTop - 4, 0, 0);
+    }
+    if (sc + visible < items.length) {
+      drawSpriteFrame(gc.sprites?.touch36, ctx, 72, 200, clipTop + clipH + 4, 0, 0);
     }
   }
 
@@ -442,7 +457,7 @@ export class UiMenus {
     if (st === 6) {
       // Main Menu (State 6)
       const items = this.getMainMenuItems(gc);
-      const pick = this.handleListNav(gc, items.length, 200, 115, 28, 5);
+      const pick = this.handleListNav(gc, items.length, 200, 115, 30, 4);
       if (pick >= 0) {
         this.activateMainMenu(gc, items[pick]);
       }
@@ -511,7 +526,7 @@ export class UiMenus {
 
     if (st === 9) {
       const ids = this.visibleChapterIds();
-      const pick = this.handleListNav(gc, ids.length, 200, 115, 26, 5);
+      const pick = this.handleListNav(gc, ids.length, 200, 115, 30, 4);
       if (inp.bP) { gc.audio?.play(10, false); gc.transitionTo(6); return; }
       if (pick >= 0) {
         const unlocked = this.isChapterUnlocked(gc, pick);
@@ -528,7 +543,7 @@ export class UiMenus {
     }
 
     if (st === 23) {
-      const pick = this.handleListNav(gc, MINIGAMES_MENU_IDS.length, 200, 115, 26, 5);
+      const pick = this.handleListNav(gc, MINIGAMES_MENU_IDS.length, 200, 115, 30, 4);
       if (inp.bP) { gc.audio?.play(10, false); gc.transitionTo(6); return; }
       if (pick >= 0) {
         if (!this.isMinigameUnlocked(gc, pick)) {
@@ -723,7 +738,8 @@ export class UiMenus {
       }
       if (inp.aP || inp.startP) {
         this.kbOpen = true;
-        this.kbCursor = 27;
+        this.kbCursor = 0;
+        this.kbMoved = false;
         gc.audio?.play(11, false);
       }
       return;
@@ -744,7 +760,7 @@ export class UiMenus {
 
     const r = Math.floor(this.kbCursor / 7);
     const c = this.kbCursor % 7;
-    if (inp.leftP) { this.kbCursor = r * 7 + ((c + 6) % 7); gc.audio?.play(10, false); }
+    if (inp.leftP) { this.kbCursor = r * 7 + ((c + 6) % 7); this.kbMoved = true; gc.audio?.play(10, false); }
     if (inp.rightP) { this.kbCursor = r * 7 + ((c + 1) % 7); gc.audio?.play(10, false); }
     if (inp.upP) { this.kbCursor = ((r + 3) % 4) * 7 + c; gc.audio?.play(10, false); }
     if (inp.downP) { this.kbCursor = ((r + 1) % 4) * 7 + c; gc.audio?.play(10, false); }
@@ -759,7 +775,7 @@ export class UiMenus {
       const kbX = this.charIdx === 0 ? 93 : 5;
       const cellW = 43;
       const cellH = 40;
-      for (let i = 0; i < 28; i++) {
+      for (let i = 0; i < 26; i++) {
         const rr = Math.floor(i / 7);
         const cc = i % 7;
         const x = kbX + cc * cellW;
@@ -770,7 +786,12 @@ export class UiMenus {
           return;
         }
       }
-      if (hitRect(inp.pointerX, inp.pointerY, 286, 178, 108, 36) && this.nameBuf.length >= 2) {
+      if (hitRect(inp.pointerX, inp.pointerY, 0, 200, 48, 40)) {
+        if (this.nameBuf.length > 0) this.nameBuf = this.nameBuf.slice(0, -1);
+        else this.kbOpen = false;
+        return;
+      }
+      if (hitRect(inp.pointerX, inp.pointerY, 352, 200, 48, 40) && this.nameBuf.length >= 2) {
         this.confirmNewCharacter(gc);
       }
       return;
@@ -781,7 +802,8 @@ export class UiMenus {
       return;
     }
     if (inp.aP) {
-      this.pressKbCell(gc, this.kbCursor);
+      if (this.nameBuf.length >= 2 && !this.kbMoved) this.confirmNewCharacter(gc);
+      else this.pressKbCell(gc, this.kbCursor);
     }
   }
 
@@ -809,7 +831,8 @@ export class UiMenus {
     gc.save.roomQ = 5;
     gc.save.hasSavedGame = true;
     gc.audio?.play(11, false);
-    gc.loadChapterRoom(11, -1, { newGame: true });
+    this.pendingLoad = { chapterP: 11, roomQ: -1, opts: { newGame: true } };
+    gc.transitionTo(4, { loadMode: 1, loadTarget: 15, loadTotal: 24 });
   }
 
   updatePause(gc) {
@@ -935,6 +958,7 @@ export class UiMenus {
     } else if (!inp.aP && !inp.startP) {
       return;
     }
+    if (this.confirmCursor < 0) return;
 
     const yes = this.confirmCursor === 0;
     gc.audio?.play(11, false);
@@ -1046,7 +1070,7 @@ export class UiMenus {
       const items = this.getMainMenuItems(gc);
       const labels = items.map((id) => safeStr(gc, id, `MENU ${id}`));
       const shell = this.drawMenuShell(gc, ctx, 6, 115, safeStr(gc, 61, "MAIN MENU"));
-      this.drawMenuList(gc, ctx, items, labels, this.cursor, this.scroll, shell.listCenterY, shell.clipTop, shell.clipH, 26);
+      this.drawMenuList(gc, ctx, items, labels, this.cursor, this.scroll, shell.listCenterY, shell.clipTop, shell.clipH, 30, null, 4);
     } else if (st === 7) {
       this.drawCharSelect(gc, ctx);
     } else if (st === 8 || st === 13) {
@@ -1062,11 +1086,13 @@ export class UiMenus {
       const ids = this.visibleChapterIds();
       const labels = ids.map((id) => safeStr(gc, id, `CH ${id}`));
       const shell = this.drawMenuShell(gc, ctx, 9, 115, safeStr(gc, 75, "CHAPTERS"));
-      this.drawMenuList(gc, ctx, ids, labels, this.cursor, this.scroll, shell.listCenterY, shell.clipTop, shell.clipH, 26, (i) => !this.isChapterUnlocked(gc, i));
+      this.drawMenuList(gc, ctx, ids, labels, this.cursor, this.scroll, shell.listCenterY, shell.clipTop, shell.clipH, 30, (i) => !this.isChapterUnlocked(gc, i), 4, false);
+      this.drawBackButton(gc, ctx);
     } else if (st === 23) {
       const labels = MINIGAMES_MENU_IDS.map((id) => safeStr(gc, id, `MG ${id}`));
       const shell = this.drawMenuShell(gc, ctx, 23, 115, safeStr(gc, 187, "MINI-GAMES"));
-      this.drawMenuList(gc, ctx, MINIGAMES_MENU_IDS, labels, this.cursor, this.scroll, shell.listCenterY, shell.clipTop, shell.clipH, 26, (i) => !this.isMinigameUnlocked(gc, i));
+      this.drawMenuList(gc, ctx, MINIGAMES_MENU_IDS, labels, this.cursor, this.scroll, shell.listCenterY, shell.clipTop, shell.clipH, 30, (i) => !this.isMinigameUnlocked(gc, i), 4);
+      this.drawBackButton(gc, ctx);
     } else if (st === 12) {
       this.drawPauseMenu(gc, ctx);
     } else if (st === 16) {
@@ -1095,13 +1121,41 @@ export class UiMenus {
   }
 
   drawLoading(gc, ctx) {
+    const ui9 = gc.sprites?.ui9;
+    const pct = this.loadTotal > 0 ? Math.min(1, this.loadStep / this.loadTotal) : 1;
+    if (this.loadMode === 1) {
+      // Chapter load: hallway plate, calendar, intro quote, LOADING, progress (f.java:1823-1896).
+      this.ensureBgCache(gc);
+      if (this.menuBgCanvas) ctx.drawImage(this.menuBgCanvas, 0, 0);
+      const chapterIdx = Math.max(0, (this.pendingLoad?.chapterP || gc.state.chapterP || 11) - 11);
+      const date = CHAPTER_DATES[Math.min(chapterIdx, CHAPTER_DATES.length - 1)] || [0, 10];
+      drawSpriteAnim(ui9, ctx, 66, 0, 350, 177, 0, 0);
+      const tens = Math.floor(date[1] / 10);
+      const ones = date[1] % 10;
+      drawSpriteFrame(ui9, ctx, 237 + tens, 347, 203, 0, 0);
+      drawSpriteFrame(ui9, ctx, 237 + ones, 359, 203, 0, 0);
+      drawBitmapText(gc.sprites?.font1 || gc.sprites?.font2, ctx, safeStr(gc, 196 + date[0], "SEP"), 353, 193, 0, 33);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 160, 400, 2);
+      ctx.fillRect(0, 215, 400, 2);
+      ctx.fillStyle = "rgba(0,0,0,0.5)";
+      ctx.fillRect(0, 162, 400, 53);
+      const quote = expandSimple(safeStr(gc, 519 + chapterIdx, this.loadTipText), gc);
+      this.drawWrappedLines(gc.sprites?.font2, ctx, quote, 10, 185, 310, 0, 16);
+      drawBitmapText(gc.sprites?.font3 || gc.sprites?.font2, ctx, safeStr(gc, 36, "LOADING...").toUpperCase(), 200, 145, 0, 3);
+      drawSpriteFrame(ui9, ctx, 164, 200, 240, 0, 0);
+      const barW = Math.round(140 * pct);
+      if (barW > 0) {
+        ctx.fillStyle = "#ffd152";
+        ctx.fillRect(130, 232, barW, 4);
+      }
+      return;
+    }
     const shell = this.drawMenuShell(gc, ctx, 4, 115, safeStr(gc, 36, "LOADING..."));
     this.drawWrappedLines(gc.sprites?.font2, ctx, this.loadTipText, 200, Math.max(shell.clipTop + 6, 65), 175, 0, 17);
 
-    const ui9 = gc.sprites?.ui9;
     // Original loading plaque & mascot (ui9 frame 160 + anim 26 at (200, 240))
     drawSpriteFrame(ui9, ctx, 160, 200, 240, 0, 0);
-    const pct = this.loadTotal > 0 ? Math.min(1, this.loadStep / this.loadTotal) : 1;
     const barW = Math.round(140 * pct);
     if (barW > 0) {
       ctx.fillStyle = "#ffd152";
@@ -1116,10 +1170,11 @@ export class UiMenus {
     if (this.menuBgCanvas) ctx.drawImage(this.menuBgCanvas, 0, 0);
     const ui9 = gc.sprites?.ui9;
     const f2 = gc.sprites?.font2;
+    const f1 = gc.sprites?.font1 || f2;
     const f3 = gc.sprites?.font3 || f2;
 
     if (!this.kbOpen) {
-      this.drawMenuShell(gc, ctx, 7, 102, safeStr(gc, 155, "SELECT CHARACTER"));
+      this.drawMenuShell(gc, ctx, 7, 102, safeStr(gc, 155, "SELECT CHARACTER"), false);
       // Selection arrow over active character (f.java:17151-17154)
       const anim27Cnt = Math.max(1, ui9?.anims?.[27]?.count || 1);
       drawSpriteAnim(ui9, ctx, 27, Math.floor(this.panelAnimMs / 100) % anim27Cnt, this.charIdx === 0 ? 152 : 248, 68, 0, 0);
@@ -1134,7 +1189,12 @@ export class UiMenus {
       if (benSpr) drawSpriteAnim(benSpr, ctx, 1, frame, 248, 134, 0, 0, 11);
 
       const bio = expandSimple(safeStr(gc, this.charIdx === 0 ? 1119 : 1120, ""), gc);
-      this.drawWrappedLines(f2, ctx, bio, 200, 158, 200, 0, 17);
+      const box = gc.sprites?.fx21;
+      drawSpriteFrame(box, ctx, this.charIdx === 0 ? 0 : 2, 200, 130, 0, 0);
+      const plate = safeStr(gc, this.charIdx === 0 ? 560 : 559, this.charIdx === 0 ? "LENA" : "BEN").toUpperCase();
+      drawBitmapText(gc.sprites?.font3 || f2, ctx, plate, this.charIdx === 0 ? 78 : 322, 148, 0, 3);
+      this.drawWrappedLines(f1, ctx, bio, 200, 168, 280, 0, 16);
+      this.drawBackButton(gc, ctx);
     }
 
     // Active portrait in side corner (f.java:17337): Lena [7] at (0, 201), Ben [0] at (400, 201), mm=1
@@ -1150,31 +1210,25 @@ export class UiMenus {
       // Exact 4x7 A-Z keyboard from /7[47] (f.java:943-979)
       const kb37 = gc.sprites?.kb37;
       const kbX = this.charIdx === 0 ? 93 : 5;
-      for (let i = 0; i < 28; i++) {
+      for (let i = 0; i < 26; i++) {
         const rr = Math.floor(i / 7);
         const cc = i % 7;
         const x = kbX + cc * 43 + 5;
         const y = rr * 40 + 5;
         const sel = i === this.kbCursor;
-        if (i < 26 && kb37) {
-          drawSpriteFrame(kb37, ctx, i * 2 + (sel ? 1 : 0), x, y, 0, 0);
-        } else {
-          ctx.fillStyle = sel ? "#f04da3" : "#fffaf0";
-          ctx.fillRect(x, y, 38, 35);
-          ctx.strokeStyle = sel ? "#ffd152" : "#7e6bc4";
-          ctx.lineWidth = sel ? 2 : 1;
-          ctx.strokeRect(x + 0.5, y + 0.5, 37, 34);
-          drawBitmapText(f2, ctx, i < 26 ? String.fromCharCode(65 + i) : (i === 26 ? "<-" : "OK"), x + 19, y + 17, sel ? 4 : 0, 3);
-        }
+        if (kb37) drawSpriteFrame(kb37, ctx, i * 2 + (sel ? 1 : 0), x, y, 0, 0);
       }
 
-      const namePrompt = safeStr(gc, 1721, "NAME: ") + this.nameBuf + ((Math.floor(gc.state.nowMs) & 256) ? "_" : "");
-      ctx.fillStyle = "rgba(255,250,240,0.94)";
-      ctx.fillRect(6, 178, 388, 36);
-      ctx.strokeStyle = "#8a6d50";
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(6.5, 178.5, 387, 35);
-      drawBitmapText(f2, ctx, namePrompt, 16, 196, 0, 6);
+      const box = gc.sprites?.fx21;
+      drawSpriteFrame(box, ctx, 0, 200, 188, 0, 0);
+      ctx.fillStyle = "#f4a0c8";
+      ctx.fillRect(18, 176, 364, 4);
+      const showCursor = (Math.floor(gc.state.nowMs) & 256) !== 0;
+      const typed = this.nameBuf + (showCursor ? "_" : " ");
+      drawBitmapText(f2, ctx, safeStr(gc, 1721, "NAME: ") + typed, 24, 196, 0, 6);
+      // Name entry softkeys: backspace aH=-3 frame 39 at (2, 238), tick aI=-6 frame 65 at (400, 239) (f.java:4193-4197, f.java:4230-4235).
+      drawSpriteFrame(gc.sprites?.touch36, ctx, 39, 2, 238, 0, 0);
+      if (this.nameBuf.length >= 2) drawSpriteFrame(gc.sprites?.touch36, ctx, 65, 400, 239, 0, 0);
     }
   }
 
@@ -1194,7 +1248,8 @@ export class UiMenus {
 
     if (this.pauseTab === 0) {
       const labels = PAUSE_MENU_IDS.map((id) => safeStr(gc, id, `M ${id}`));
-      this.drawMenuList(gc, ctx, PAUSE_MENU_IDS, labels, this.pauseCursor, 0, 125, 48, 175, 29);
+      this.drawMenuList(gc, ctx, PAUSE_MENU_IDS, labels, this.pauseCursor, 0, 125, 48, 175, 33, null, 5);
+      this.drawBackButton(gc, ctx);
     } else if (this.pauseTab === 1) {
       const qs = gc.narrative?.quests || [];
       let y = 63;
@@ -1244,16 +1299,23 @@ export class UiMenus {
         }
       }
     } else if (this.pauseTab === 4) {
+      // Diary list: 3 visible cards, blue dot, selected card uses the larger frame (f.java:19164-19166, f.java:19380-19385).
       const mask = gc.save?.collectibles?.[0] || 0;
-      const start = Math.max(0, this.pauseCursor - 4);
-      for (let i = 0; i < 5 && start + i < 15; i++) {
-        const idx = start + i;
+      const ui11 = gc.sprites?.ui11;
+      const start = Math.max(0, Math.min(this.pauseCursor, 12));
+      const scroll = Math.max(0, Math.min(12, this.pauseCursor - 1));
+      for (let i = 0; i < 3 && scroll + i < 15; i++) {
+        const idx = scroll + i;
         const found = (mask >> idx) & 1;
+        const sel = idx === this.pauseCursor;
+        const y = 78 + i * 35;
+        drawSpriteFrame(ui11, ctx, sel ? 15 : 14, 130, y, 0, 0);
+        drawSpriteFrame(ui9, ctx, found ? 10 : 11, 78, y, 0, 0);
         const page = safeStr(gc, 948, "Diary Page %i").replace("%i", String(idx + 1));
-        drawBitmapText(f2, ctx, page, 65, 68 + i * 18, found ? (idx === this.pauseCursor ? 0 : 1) : 2, 20);
+        drawBitmapText(f2, ctx, page, 130, y, found ? (sel ? 0 : 1) : 2, 3);
       }
       if ((mask >> this.pauseCursor) & 1) {
-        this.drawWrappedLines(f1 || f2, ctx, safeStr(gc, 933 + this.pauseCursor, ""), 50, 166, 284, 0, 20);
+        this.drawWrappedLines(f1 || f2, ctx, safeStr(gc, 933 + this.pauseCursor, ""), 50, 190, 210, 0, 16);
       }
     } else {
       const mask = gc.save?.achievementsMask || 0;
@@ -1292,6 +1354,7 @@ export class UiMenus {
     drawBitmapText(gc.sprites?.font2, ctx, `${this.helpPage + 1}/11`, 200, 174, 0, 17);
     if (this.helpPage > 0) drawSpriteFrame(gc.sprites?.touch36, ctx, 63, 128, 181, 0, 0);
     if (this.helpPage < 10) drawSpriteFrame(gc.sprites?.touch36, ctx, 61, 272, 181, 0, 0);
+    this.drawBackButton(gc, ctx);
   }
 
   drawConfirm(gc, ctx) {
@@ -1304,9 +1367,18 @@ export class UiMenus {
       6: [63, 42],
     };
     const [tId, bId] = pairs[this.confirmKind] || [29, 28];
+    this.ensureBgCache(gc);
+    // Sound prompt sits on the title hallway (f.java:20499-20500). In-game confirms draw over the live scene (f.java:20501-20502).
+    if (this.confirmKind === 1 && this.titleCanvas) {
+      ctx.drawImage(this.titleCanvas, 0, 0, W, H);
+    } else if ((this.confirmKind === 3 || this.confirmKind === 4) && gc.world?.render) {
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, W, H);
+      gc.world.render(ctx, gc);
+    }
     const shell = this.drawMenuShell(gc, ctx, 25, 120, safeStr(gc, tId, "CONFIRM"));
     this.drawWrappedLines(gc.sprites?.font2, ctx, safeStr(gc, bId, "Are you sure?"), 200, shell.clipTop + 14, 180, 0, 17);
-    this.drawMenuList(gc, ctx, [6, 7], [safeStr(gc, 6, "YES"), safeStr(gc, 7, "NO")], this.confirmCursor, 0, shell.clipTop + shell.clipH - 36, shell.clipTop, shell.clipH, 28);
+    this.drawMenuList(gc, ctx, [6, 7], [safeStr(gc, 6, "YES"), safeStr(gc, 7, "NO")], this.confirmCursor, 0, shell.clipTop + shell.clipH - 36, shell.clipTop, shell.clipH, 28, null, 2);
   }
 
   drawMinimap(gc, ctx) {
