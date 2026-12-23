@@ -347,6 +347,14 @@ export class UiMenus {
 
     // Original side ornament (e(0, headerY) at f.java:6318-6324)
     if (showOrnament) {
+      // Soft shadow under the pencil body.
+      ctx.save();
+      ctx.globalAlpha = 0.28;
+      ctx.fillStyle = "#000000";
+      ctx.beginPath();
+      ctx.ellipse(78, headerY + 16, 46, 5, -0.55, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
       drawSpriteFrame(ui9, ctx, 78, 58, headerY, 0, 0);
     }
 
@@ -399,7 +407,7 @@ export class UiMenus {
         ctx.fillRect(108, y - 11, 184, 22);
       }
 
-      const textPal = isPause ? 1 : (isLocked ? 2 : (isSel ? 0 : 1));
+      const textPal = isPause ? 6 : (isLocked ? 2 : (isSel ? 0 : 1));
       const txt = String(labels[idx]).toUpperCase();
       drawBitmapText(font2, ctx, txt, 200, y, textPal, 3);
       if (isLocked && ui9 && showLockDots) {
@@ -412,7 +420,8 @@ export class UiMenus {
       drawSpriteFrame(gc.sprites?.touch36, ctx, 70, 200, clipTop - 4, 0, 0);
     }
     if (sc + visible < items.length) {
-      drawSpriteFrame(gc.sprites?.touch36, ctx, 72, 200, Math.min(H - 28, clipTop + clipH + 2), 0, 0);
+      // Capture: scroll-down arrow sits inside the notebook, around y 183..197.
+      drawSpriteFrame(gc.sprites?.touch36, ctx, 72, 200, 190, 0, 0);
     }
   }
 
@@ -628,7 +637,7 @@ export class UiMenus {
 
   handleListNav(gc, count, cx, cy, rowStep, visibleHint) {
     const inp = gc.input;
-    const rect = this.getPanelRect(gc.state.gameState);
+    const rect = this.getPanelRect(gc.state.gameState === 9 || gc.state.gameState === 25 ? 6 : gc.state.gameState);
     const clipTop = cy + rect[0] + rect[2];
     const clipH = rect[1];
     const visible = Math.min(visibleHint, Math.max(1, Math.floor(clipH / rowStep)));
@@ -796,18 +805,20 @@ export class UiMenus {
           return;
         }
       }
-      if (hitRect(inp.pointerX, inp.pointerY, 0, 200, 48, 40)) {
+      // Capture: tick is the left softkey at about (25, 222). Backspace is the right softkey.
+      if (hitRect(inp.pointerX, inp.pointerY, 3, 197, 60, 40) && this.nameBuf.length >= 2) {
+        this.confirmNewCharacter(gc);
+        return;
+      }
+      if (hitRect(inp.pointerX, inp.pointerY, 337, 197, 60, 40)) {
         if (this.nameBuf.length > 0) this.nameBuf = this.nameBuf.slice(0, -1);
         else this.kbOpen = false;
         return;
       }
-      if (hitRect(inp.pointerX, inp.pointerY, 352, 200, 48, 40) && this.nameBuf.length >= 2) {
-        this.confirmNewCharacter(gc);
-      }
       return;
     }
 
-    if (inp.startP && this.nameBuf.length >= 2) {
+    if ((inp.startP || inp.lP) && this.nameBuf.length >= 2) {
       this.confirmNewCharacter(gc);
       return;
     }
@@ -1103,7 +1114,7 @@ export class UiMenus {
     } else if (st === 9) {
       const ids = this.visibleChapterIds();
       const labels = ids.map((id) => safeStr(gc, id, `CH ${id}`));
-      const shell = this.drawMenuShell(gc, ctx, 9, 115, safeStr(gc, 75, "CHAPTERS"));
+      const shell = this.drawMenuShell(gc, ctx, 6, 115, safeStr(gc, 75, "CHAPTERS"));
       this.drawMenuList(gc, ctx, ids, labels, this.cursor, this.scroll, shell.listCenterY, shell.clipTop, shell.clipH, 30, (i) => !this.isChapterUnlocked(gc, i), 4, false);
       this.drawBackButton(gc, ctx);
     } else if (st === 23) {
@@ -1139,9 +1150,28 @@ export class UiMenus {
     }
   }
 
+  drawLoadBar(ctx, ui9, pct, drawFrame = true) {
+    // Loading fill starts at x=61, y=222, width 283, ten gradient rows (f.java:90-99, f.java:12653-12762).
+    if (drawFrame) drawSpriteFrame(ui9, ctx, 164, 200, 240, 0, 0);
+    const fillW = Math.round(283 * Math.max(0, Math.min(1, pct)));
+    if (fillW <= 0) return;
+    const rows = ["#ffe65b", "#ffe65b", "#ffe65b", "#ffe65b", "#ffe65b", "#ffbb4f", "#ffa500", "#ffa500", "#ffa500", "#ffbb4f"];
+    for (let r = 0; r < rows.length; r++) {
+      ctx.fillStyle = rows[r];
+      ctx.fillRect(61, 222 + r, fillW, 1);
+    }
+  }
+
   drawLoading(gc, ctx) {
     const ui9 = gc.sprites?.ui9;
     const pct = this.loadTotal > 0 ? Math.min(1, this.loadStep / this.loadTotal) : 1;
+    if (this.loadMode === 0) {
+      // Boot load after the splash is the checker field and the yellow bar only (f.java:1747-1764).
+      this.ensureBgCache(gc);
+      if (this.menuBgCanvas) ctx.drawImage(this.menuBgCanvas, 0, 0);
+      this.drawLoadBar(ctx, ui9, pct);
+      return;
+    }
     if (this.loadMode === 1) {
       // Chapter load: hallway plate, calendar, intro quote, LOADING, progress (f.java:1823-1896).
       this.ensureBgCache(gc);
@@ -1157,17 +1187,12 @@ export class UiMenus {
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 160, 400, 2);
       ctx.fillRect(0, 215, 400, 2);
-      ctx.fillStyle = "rgba(0,0,0,0.5)";
+      ctx.fillStyle = "rgba(255,255,255,0.5)";
       ctx.fillRect(0, 162, 400, 53);
       const quote = expandSimple(safeStr(gc, 519 + chapterIdx, this.loadTipText), gc);
       this.drawWrappedLines(gc.sprites?.font2, ctx, quote, 10, 185, 310, 0, 16);
       drawBitmapText(gc.sprites?.font3 || gc.sprites?.font2, ctx, safeStr(gc, 36, "LOADING...").toUpperCase(), 200, 145, 0, 3);
-      drawSpriteFrame(ui9, ctx, 164, 200, 240, 0, 0);
-      const barW = Math.round(140 * pct);
-      if (barW > 0) {
-        ctx.fillStyle = "#ffd152";
-        ctx.fillRect(130, 232, barW, 4);
-      }
+      this.drawLoadBar(ctx, ui9, pct);
       return;
     }
     const shell = this.drawMenuShell(gc, ctx, 4, 115, safeStr(gc, 36, "LOADING..."));
@@ -1175,36 +1200,42 @@ export class UiMenus {
 
     // Original loading plaque & mascot (ui9 frame 160 + anim 26 at (200, 240))
     drawSpriteFrame(ui9, ctx, 160, 200, 240, 0, 0);
-    const barW = Math.round(140 * pct);
-    if (barW > 0) {
-      ctx.fillStyle = "#ffd152";
-      ctx.fillRect(130, 232, barW, 4);
-    }
+    this.drawLoadBar(ctx, ui9, pct, false);
     const anim26Cnt = Math.max(1, ui9?.anims?.[26]?.count || 1);
     drawSpriteAnim(ui9, ctx, 26, Math.floor(this.panelAnimMs / 90) % anim26Cnt, 200, 240, 0, 0);
   }
 
-  drawCharPortrait(gc, ctx) {
+  drawCharPortrait(gc, ctx, barTop = 158) {
     const pIdx = this.charIdx === 0 ? 7 : 0;
     const port = gc.sprites?.portrait?.(pIdx);
     const portSpr = port?.sprite || port;
     if (!portSpr) return;
     const mm = portSpr.mmSlots && portSpr.mmSlots[1] ? 1 : (port?.mm ?? null);
     const bounds = portSpr.getFrameBounds ? portSpr.getFrameBounds(0, 0, mm) : null;
-    const py = bounds ? 240 - bounds.maxY : 240;
+    // Portrait stands on the pink strip, above the dialog box.
+    const py = bounds ? barTop - bounds.maxY : barTop;
     drawSpriteFrame(portSpr, ctx, 0, this.charIdx === 0 ? 0 : 400, py, 0, 0, mm);
   }
 
   drawNamePlateBox(gc, ctx, bio, nameMode) {
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 156, 400, 84);
-    ctx.fillStyle = "#f4a0c8";
-    ctx.fillRect(0, 156, 400, 16);
-    const plate = safeStr(gc, this.charIdx === 0 ? 560 : 559, this.charIdx === 0 ? "LENA" : "BEN").toUpperCase();
-    drawBitmapText(gc.sprites?.font3 || gc.sprites?.font2, ctx, plate, 392, 164, 0, 10);
-    this.drawCharPortrait(gc, ctx);
+    const ui9 = gc.sprites?.ui9;
+    // Character select and name entry use the open dialog box (f.java:18254, f.java:18446).
+    const animId = this.charIdx === 0 ? 4 : 1;
+    if (!drawSpriteAnim(ui9, ctx, animId, 0, 200, 130, 0, 0)) {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(4, 158, 392, 76);
+      ctx.strokeStyle = "#000000";
+      ctx.strokeRect(4.5, 158.5, 391, 75);
+      ctx.fillStyle = this.charIdx === 0 ? "#f4a0c8" : "#7ec8f0";
+      ctx.fillRect(4, 158, 392, 16);
+    }
+    if (!nameMode) {
+      const plate = safeStr(gc, this.charIdx === 0 ? 560 : 559, this.charIdx === 0 ? "LENA" : "BEN").toUpperCase();
+      drawBitmapText(gc.sprites?.font3 || gc.sprites?.font2, ctx, plate, 392, 164, 0, 10);
+    }
+    this.drawCharPortrait(gc, ctx, 158);
     if (!nameMode && bio) {
-      this.drawWrappedLines(gc.sprites?.font1 || gc.sprites?.font2, ctx, bio, 168, 184, 210, 0, 20);
+      this.drawWrappedLines(gc.sprites?.font1 || gc.sprites?.font2, ctx, bio, 8, 184, 300, 0, 20);
     }
   }
 
@@ -1217,7 +1248,8 @@ export class UiMenus {
     const f3 = gc.sprites?.font3 || f2;
 
     if (!this.kbOpen) {
-      this.drawMenuShell(gc, ctx, 7, 102, safeStr(gc, 155, "SELECT CHARACTER"), false);
+      // Same notebook as the main menu, including the spiral binding.
+      this.drawMenuShell(gc, ctx, 6, 102, safeStr(gc, 155, "SELECT CHARACTER"), false);
       // Selection arrow over active character (f.java:17151-17154)
       const anim27Cnt = Math.max(1, ui9?.anims?.[27]?.count || 1);
       drawSpriteAnim(ui9, ctx, 27, Math.floor(this.panelAnimMs / 100) % anim27Cnt, this.charIdx === 0 ? 152 : 248, 68, 0, 0);
@@ -1255,9 +1287,15 @@ export class UiMenus {
         if (kb37) drawSpriteFrame(kb37, ctx, i * 2 + (sel ? 1 : 0), x, y, 0, 0);
       }
 
-      const typed = this.nameBuf + "_";
-      drawBitmapText(f2, ctx, safeStr(gc, 1721, "NAME: ") + typed, 78, 206, 0, 6);
-      // Name entry softkeys: backspace aH=-3 frame 39 at (2, 238), tick aI=-6 frame 65 at (400, 239) (f.java:4193-4197, f.java:4230-4235).
+      const prefix = safeStr(gc, 1721, "Enter your name: ") + this.nameBuf;
+      drawBitmapText(f2, ctx, prefix, 78, 206, 0, 6);
+      // Font frame for '_' is empty, so the cursor is a short underscore after the name.
+      const nameW = f2?.measureWidth ? f2.measureWidth(prefix) : prefix.length * 7;
+      if ((Math.floor(gc.state.nowMs) & 256) !== 0 || this.nameBuf.length > 0) {
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(78 + nameW + 1, 214, 7, 2);
+      }
+      // Capture: tick on the left, backspace on the right. Portrait stays above the tick.
       drawSpriteFrame(gc.sprites?.touch36, ctx, 39, 2, 238, 0, 0);
       if (this.nameBuf.length >= 2) drawSpriteFrame(gc.sprites?.touch36, ctx, 65, 400, 239, 0, 0);
     }
@@ -1341,9 +1379,10 @@ export class UiMenus {
         const sel = idx === this.pauseCursor;
         const y = 78 + i * 35;
         drawSpriteFrame(ui11, ctx, sel ? 15 : 14, 200, y, 0, 0);
-        drawSpriteFrame(ui9, ctx, found ? 10 : 11, 118, y, 0, 0);
+        const cardLeft = sel ? 99 : 121;
+        drawSpriteFrame(ui9, ctx, found ? 10 : 11, cardLeft + 16, y, 0, 0);
         const page = safeStr(gc, 948, "Diary Page %i").replace("%i", String(idx + 1));
-        drawBitmapText(f2, ctx, page, 200, y, found ? (sel ? 0 : 1) : 2, 3);
+        drawBitmapText(f2, ctx, page, cardLeft + 28, y, found ? (sel ? 0 : 1) : 2, 4);
       }
       if ((mask >> this.pauseCursor) & 1) {
         this.drawWrappedLines(f1 || f2, ctx, safeStr(gc, 933 + this.pauseCursor, ""), 50, 190, 210, 0, 16);
@@ -1408,10 +1447,12 @@ export class UiMenus {
       ctx.fillStyle = "#000000";
       ctx.fillRect(0, 0, W, H);
       gc.world.render(ctx, gc);
+      this.drawHud(gc, ctx);
     }
+    // Confirm notebook is centered at y=120. Question sits 36px above the list center; YES/NO sit 24px below it (f.java:20517-20563).
     const shell = this.drawMenuShell(gc, ctx, 25, 120, safeStr(gc, tId, "CONFIRM"));
-    this.drawWrappedLines(gc.sprites?.font2, ctx, safeStr(gc, bId, "Are you sure?"), 200, shell.clipTop + 14, 180, 0, 17);
-    this.drawMenuList(gc, ctx, [6, 7], [safeStr(gc, 6, "YES"), safeStr(gc, 7, "NO")], this.confirmCursor, 0, shell.clipTop + shell.clipH - 36, shell.clipTop, shell.clipH, 28, null, 2);
+    this.drawWrappedLines(gc.sprites?.font2, ctx, safeStr(gc, bId, "Are you sure?"), 200, shell.listCenterY - 36, 175, 0, 17);
+    this.drawMenuList(gc, ctx, [6, 7], [safeStr(gc, 6, "YES"), safeStr(gc, 7, "NO")], this.confirmCursor, 0, shell.listCenterY + 24, shell.clipTop, shell.clipH, 30, null, 2);
   }
 
   drawMinimap(gc, ctx) {
@@ -1511,11 +1552,19 @@ export class UiMenus {
         drawSpriteFrame(ui9, ctx, 112 + d1, 17, 120, 0, 0);
       }
     }
-    // Capture HUD: percent button under the reputation bar, green pause at bottom-right. No backpack.
-    drawSpriteFrame(ui9, ctx, 100, 200, 120, 0, 0);
-    const pctLabel = `${computeRepPct(rep?.xpDisplay ?? 0, rep?.level ?? 0)}%`;
-    drawBitmapText(gc.sprites?.font2, ctx, pctLabel, 28, 36, 0, 3);
-    drawSpriteFrame(gc.sprites?.touch36, ctx, 67, 400, 240, 0, 0);
+    // Capture: blue pill with the percent sits under the star, not in the middle of the bar.
+    const pct = computeRepPct(rep?.xpDisplay ?? 0, rep?.level ?? 0);
+    const ax = 20;
+    const ay = 120;
+    drawSpriteFrame(ui9, ctx, 100, ax, ay, 0, 0);
+    const tens = Math.floor(pct / 10);
+    const ones = pct % 10;
+    if (tens > 0) drawSpriteFrame(ui9, ctx, 101 + tens, ax - 6, ay, 0, 0);
+    drawSpriteFrame(ui9, ctx, 101 + ones, ax + (tens > 0 ? 2 : 0), ay, 0, 0);
+    drawSpriteFrame(ui9, ctx, 111, ax + (tens > 0 ? 8 : 4), ay, 0, 0);
+    const dialogOpen = (gc.narrative?.dialogUi?.mode ?? 0) === 1;
+    // During dialog the pause button moves to the top-right (f.java:844-847).
+    drawSpriteFrame(gc.sprites?.touch36, ctx, 67, 400, dialogOpen ? 43 : 240, 0, 0);
   }
 
   drawCredits(gc, ctx) {
