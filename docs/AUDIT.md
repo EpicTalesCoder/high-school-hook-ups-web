@@ -23,29 +23,27 @@ Checkboxes stay open until a later rebuild PR actually fixes the item.
 
 | Area | Gaps | Worst item |
 | :--- | ---: | :--- |
-| Engine / rendering | 11 | Level-up (`F=9`) and ending credits (`F=27`) never open |
-| World & narrative / scripts | 12 | Opcode `151` poll reopens dialog with the speaker id as the string id |
-| Menus / UI | 11 | Confirm modals show ON/OFF instead of YES/NO; chapter/minigame locks ignored |
-| Math Quiz | 2 | Story vs quick-play reward/unlock path incomplete |
-| Arcade Space Shooter | 2 | Needs full original scoring/boss verification after launch |
-| Basketball | 2 | Live-court flow launches; shot rules not fully verified against `f.java` |
-| Dance Rhythm | 2 | 8-way pad vs keyboard mapping incomplete |
-| Water Balloon Toss | 3 | Lane walkers use a simplified spawn model; hit rules unverified |
-| Six-Queens Chess | 1 | Board launches; original conflict/win celebration needs a full solve pass |
-| History Quiz | 2 | Achievement unlock uses the wrong id and condition |
-| Audio | 3 | Boot sound prompt writes a fake “saved game”; track priority only partly applied |
-| Save system | 5 | Sound prompt sets `hasSavedGame`; backpack starts empty (no MAP) |
-| Input | 4 | Original tap-to-walk / inventory carousel not wired; pause blocked by stuck dialog |
+Counts below are the original audit. Checked items later in this file are fixed or rechecked on the rebuild branches. Open items are the ones still marked `[ ]`.
 
-**Total open gaps: 60**
+| Area | Original gaps | Still open after rebuild branches |
+| :--- | ---: | ---: |
+| Engine / rendering | 11 | 4 |
+| World & narrative / scripts | 12 | 7 |
+| Menus / UI | 11 | 4 |
+| Math Quiz | 2 | 2 |
+| Arcade Space Shooter | 2 | 2 |
+| Basketball | 2 | 2 |
+| Dance Rhythm | 2 | 2 |
+| Water Balloon Toss | 3 | 3 |
+| Six-Queens Chess | 1 | 1 |
+| History Quiz | 2 | 1 |
+| Audio | 3 | 2 |
+| Save system | 5 | 3 |
+| Input | 4 | 2 |
 
-Worst blockers for a full playthrough:
+**Original open gaps: 60. Still open: 35.**
 
-1. Dialog opcode `151` starts the line, then `pollDialog` reopens it when the box closes. The poll is passed the speaker id, so the reopened line is the wrong string (`Thanks for Playing!` is `EN:209`). Original poll `c(speaker, anim)` only waits for dismiss (`f.java:2019-2020`, `f.java:17377`).
-2. Several `ScriptHost` methods used by story opcodes are missing (`addReputation`, `walkEntityTo`, `npcWalkToObj`, `setNpcFlag134`, `setPropOcclusion`, `isReputationSettled`).
-3. Reputation level-up sets `subState=9` but never calls `narrative.openLevelUp`.
-4. Ending opcode `147` sets `subState=27`, but `main.js` never updates or draws credits.
-5. First-chapter intro can leave the camera on an empty stretch of campus with the player off-screen.
+The original playthrough blockers were opcode `151` reopening the wrong dialog, missing script hosts, level-up and credits never opening, and the sound prompt creating a fake continue slot. Those are fixed on the rebuild branches. Remaining high items are a full conversation win/fail pass and a continue/save round-trip.
 
 ---
 
