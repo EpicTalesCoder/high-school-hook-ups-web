@@ -1076,8 +1076,11 @@ export class BitmapFont {
     if (!this.sprite) return;
     this.glyphWidths = new Array(this.sprite.frames.length);
     for (let f = 0; f < this.sprite.frames.length; f++) {
+      // i.java:699-701 / i.java:2314-2316: glyph advance is the first frame-module x offset, not the bitmap width.
+      const fr = this.sprite.getFrame(f);
+      const fm = fr && fr.count > 0 ? this.sprite.fmods[fr.first] : null;
       const b = this.sprite.getFrameBounds(f, 0, null);
-      this.glyphWidths[f] = b.w;
+      this.glyphWidths[f] = (fm && fm.ox > 0) ? fm.ox : (b.w || 4);
     }
     // Mirrors i.java:1779-1783 using frame 0 fmod offsets
     const fr0 = this.sprite.getFrame(0);
@@ -1097,9 +1100,9 @@ export class BitmapFont {
     const spFrame = this.glyphFrameForCode(32);
     const frSp = this.sprite.getFrame(spFrame);
     if (frSp && frSp.count > 0) {
+      // i.java:1783 stores space width as f(spaceFrame, 0), the first module x offset.
       const fm = this.sprite.fmods[frSp.first];
-      const mod = this.sprite.mods[fm.idx];
-      this.spaceW = mod ? mod.w : 4;
+      this.spaceW = fm && fm.ox > 0 ? fm.ox : 4;
     } else {
       this.spaceW = 4;
     }
