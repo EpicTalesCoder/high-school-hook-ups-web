@@ -1451,8 +1451,19 @@ export class ScriptVm {
     return true;
   }
 
-  endForegroundCinematic() {
+  endForegroundCinematic(fastForward = false) {
     const h = this.host || {};
+    // Skip runs the remaining keys so the player and camera land where a full playback ends (f.java:11581-11604).
+    if (fastForward && this.activeCineCount > 0) {
+      let guard = 0;
+      let allDone = false;
+      while (!allDone && guard++ < 4000) {
+        allDone = true;
+        for (let i = 0; i < this.activeCineCount; i++) {
+          if (!this._stepTrack(this.activeCineBase + i)) allDone = false;
+        }
+      }
+    }
     h.lockCameraToEntity?.(h.getPlayerId ? h.getPlayerId() : -2);
     for (let i = 0; i < this.activeCineCount; i++) this._stopTrack(this.activeCineBase + i);
     this.activeCineCount = 0;
@@ -1595,7 +1606,7 @@ export class ScriptVm {
   tickForegroundCinematic(skipPressed) {
     if (this.activeCineCount <= 0) return;
     if (this.cineSkippable && skipPressed) {
-      this.endForegroundCinematic();
+      this.endForegroundCinematic(true);
       if (this.nextCineId >= 0) {
         const nid = this.nextCineId;
         this.nextCineId = -1;
@@ -1963,8 +1974,8 @@ export class DialogUi {
     this.choiceCursor = 0;
     this.choiceRects = [];
     this.speakerId = speakerId;
-    // Capture: Lena's portrait is on the left, the other speaker on the right.
-    this.speakerSide = this._isPlayerSpeaker(speakerId, gc) ? 0 : 1;
+    // Side 1 is the player: pink bar, name on the right, portrait on the left.
+    this.speakerSide = this._isPlayerSpeaker(speakerId, gc) ? 1 : 0;
     this.speakerNameStrId = speakerId >= 0 ? 563 + speakerId : -1;
     this.portraitAnim = portraitAnim | 0;
     this.portraitGenderFlag = genderFlag | 0;
@@ -1983,8 +1994,8 @@ export class DialogUi {
     this.choiceCursor = 0;
     this.choiceScroll = 0;
     this.speakerId = speakerId;
-    // Capture: Lena's portrait is on the left, the other speaker on the right.
-    this.speakerSide = this._isPlayerSpeaker(speakerId, gc) ? 0 : 1;
+    // Side 1 is the player: pink bar, name on the right, portrait on the left.
+    this.speakerSide = this._isPlayerSpeaker(speakerId, gc) ? 1 : 0;
     this.speakerNameStrId = speakerId >= 0 ? 563 + speakerId : -1;
     this.boxState = 2;
     this.revealMs = this.revealDurationMs;
@@ -2445,13 +2456,14 @@ export class DialogUi {
 
     // Portrait bottom sits on the dialog bar's top edge. Player stays left, other speaker right.
     if (this.speakerId >= 0) {
-      const px = this.speakerSide === 1 ? 400 : 0;
+      const playerSide = this.speakerSide === 1;
+      const px = playerSide ? 0 : 400;
       const pSpr = gc?.sprites?.portrait?.(this.speakerId);
       const spr = pSpr?.sprite || pSpr;
       const bounds = spr?.getFrameBounds ? spr.getFrameBounds(Math.max(0, this.portraitAnim | 0), 0, null) : null;
       const barTop = 158;
       const py = bounds ? barTop - bounds.maxY : barTop;
-      this._drawPortrait(ctx, gc, this.speakerId, this.portraitAnim, px, py, this.speakerSide === 0, true);
+      this._drawPortrait(ctx, gc, this.speakerId, this.portraitAnim, px, py, playerSide, true);
     }
 
     // Speaker name header (f.java:10038-10062)
@@ -2466,6 +2478,7 @@ export class DialogUi {
       );
       const colon = gc?.packs?.getString(168) || "";
       if (nm && colon) nm += colon;
+      // Name plate sits opposite the portrait: player on the right, other speaker on the left.
       fontDraw(font3, ctx, nm, this.speakerSide === 1 ? 395 : 5, 164, 0, (this.speakerSide === 1 ? 8 : 4) | 32);
     }
 

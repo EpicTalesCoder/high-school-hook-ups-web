@@ -1053,8 +1053,12 @@ function updateFrame(dtMs) {
     // World Exploration, Narrative, Cutscenes & HUD shortcuts
     if ((narrative.dialogUi?.mode ?? 0) !== 0 || narrative.isCutsceneActive() || narrative.isScriptRunning()) {
       if (narrative.isCutsceneActive() && (input.lP || (input.pointerJustDown && hitRect(input.pointerX, input.pointerY, 4, 202, 58, 34)))) {
-        narrative.script?.endForegroundCinematic?.();
+        narrative.script?.endForegroundCinematic?.(true);
       } else if (narrative.isCutsceneActive() && input.pointerJustDown && hitRect(input.pointerX, input.pointerY, 360, 200, 36, 36)) {
+        gc.transitionTo(12);
+        return;
+      } else if ((narrative.dialogUi?.mode ?? 0) === 1 && (input.startP || (input.pointerJustDown && hitRect(input.pointerX, input.pointerY, 360, 2, 40, 40)))) {
+        audio.play(10, false);
         gc.transitionTo(12);
         return;
       }
@@ -1062,7 +1066,11 @@ function updateFrame(dtMs) {
       world.update(gc, dtMs);
       return;
     }
-    if (input.startP || (input.pointerJustDown && hitRect(input.pointerX, input.pointerY, 360, 200, 36, 36))) {
+    const dialogOpen = (narrative.dialogUi?.mode ?? 0) === 1;
+    const pauseHit = dialogOpen
+      ? hitRect(input.pointerX, input.pointerY, 360, 2, 40, 40)
+      : hitRect(input.pointerX, input.pointerY, 360, 200, 36, 36);
+    if (input.startP || (input.pointerJustDown && pauseHit)) {
       audio.play(10, false);
       gc.transitionTo(12);
       return;
