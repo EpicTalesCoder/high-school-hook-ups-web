@@ -1,0 +1,11 @@
+{
+  "name": "high-school-hook-ups-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "smoke": "node tests/smoke.mjs"
+  },
+  "dependencies": {
+    "playwright": "^1.49.1"
+  }
+}

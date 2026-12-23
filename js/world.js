@@ -999,6 +999,16 @@ export class ReputationState {
     }
     return false;
   }
+
+  completeLevelUp() {
+    if (this.level >= 0 && this.level < 20 && this.xpDisplay >= REP_THRESHOLDS[this.level]) {
+      this.level++;
+    }
+  }
+
+  isSettled() {
+    return this.xpDisplay === this.xpTarget;
+  }
 }
 
 export class ConvMeterState {
@@ -1073,6 +1083,7 @@ export function createDefaultSave() {
     camLockYQ8: 0,
     gameCompleted: false,
     maxChapterUnlocked: 0,
+    chapterUnlockFf: 0,
     highestChapter: 0,
     minigamesMask: 0,
     radarActive: false,
@@ -1320,6 +1331,7 @@ export class WorldEngine {
     this.triggerList = [];  // f.m[]
     this.camZones = [];     // f.a[] (p=52)
     this.player = null;
+    this.playerWalk = null;
     this.dog = null;        // f.d (p=25)
     this.cameraEnt = null;  // p=13
     this.questArrow = null; // p=18
@@ -1491,6 +1503,7 @@ export class WorldEngine {
     this.triggerList = [];
     this.camZones = [];
     this.player = null;
+    this.playerWalk = null;
     this.dog = null;
     this.cameraEnt = null;
     this.questArrow = null;
@@ -2175,9 +2188,9 @@ export class WorldEngine {
     // Update reputation smoothly in FreeRoam (c.q())
     if (sub === 0) {
       const wantLevelUp = this.reputation.update(true, false);
-      if (wantLevelUp && gc.setSubState) {
-        gc.audio?.play(7, false);
-        gc.setSubState(9); // LevelUp
+      if (wantLevelUp) {
+        if (gc.narrative?.openLevelUp) gc.narrative.openLevelUp(this.reputation.level, gc);
+        else if (gc.setSubState) gc.setSubState(9);
         return;
       }
     }
@@ -2226,6 +2239,8 @@ export class WorldEngine {
         this._updateTrigger(this.triggerList[i], dt, gc);
       }
     }
+
+    this._tickPlayerWalk(dt);
 
     // Update camera
     if (this.player) {
@@ -3433,6 +3448,60 @@ export class WorldEngine {
     if (!e || e.c.length < 12) return;
     e.c[10] = dstX; e.c[11] = dstY;
     this.setNpcAiState(e, run ? 2 : 1);
+  }
+
+  walkEntityTo(id, tx, ty, mode = 0) {
+    if (id === -2 || id === this.player?.id) {
+      this.playerWalk = { x: tx | 0, y: ty | 0, run: mode === 1 };
+      if (this.player) this.player.moving = true;
+      return;
+    }
+    this.walkNpcTo(id, tx | 0, ty | 0, mode === 1);
+  }
+
+  npcWalkToObj(npcId, objId) {
+    const npc = this.findById(npcId);
+    const obj = this.findById(objId);
+    if (!npc || !obj || npc.c.length < 16) return;
+    npc.c[15] = objId;
+    npc.c[14] = 0;
+    npc.c[10] = obj.xQ8 >> 8;
+    npc.c[11] = obj.yQ8 >> 8;
+    this.setNpcAiState(npc, 1);
+  }
+
+  setNpcFlag134(npcId) {
+    const e = this.findById(npcId);
+    if (e && e.c) e.c[16] = 1;
+  }
+
+  setPropOcclusion(propId, mode) {
+    const e = this.findById(propId);
+    if (!e || !e.c) return;
+    e.c[6] = mode === 0 ? 1 : 0;
+    e.hidden = mode !== 0;
+  }
+
+  _tickPlayerWalk(dtMs) {
+    const pl = this.player;
+    const tgt = this.playerWalk;
+    if (!pl || !tgt) return;
+    const px = pl.xQ8 >> 8;
+    const py = pl.yQ8 >> 8;
+    const dx = tgt.x - px;
+    const dy = tgt.y - py;
+    if (Math.abs(dx) <= 2 && Math.abs(dy) <= 2) {
+      pl.xQ8 = tgt.x << 8;
+      pl.yQ8 = tgt.y << 8;
+      pl.moving = false;
+      this.playerWalk = null;
+      return;
+    }
+    const step = Math.max(1, Math.trunc(((tgt.run ? 150 : 75) * dtMs) / 1024));
+    const dist = Math.max(1, Math.hypot(dx, dy));
+    pl.xQ8 += Math.round((dx / dist) * step) << 8;
+    pl.yQ8 += Math.round((dy / dist) * step) << 8;
+    pl.moving = true;
   }
 
   // -------------------------------------------------------------------------

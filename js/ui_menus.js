@@ -403,7 +403,7 @@ export class UiMenus {
 
     if (st === 2) {
       // Splash Logo (State 2)
-      if (this.panelAnimMs >= 2200 || inp.aP || inp.startP || inp.pointerJustDown) {
+      if (this.panelAnimMs >= 4000 || inp.aP || inp.startP || inp.pointerJustDown) {
         gc.transitionTo(4, { loadMode: 0, loadTarget: 25, loadTotal: 15, confirmKind: 1 });
       }
       return;
@@ -502,12 +502,14 @@ export class UiMenus {
     }
 
     if (st === 9) {
-      const pick = this.handleListNav(gc, CHAPTERS_MENU_IDS.length, 200, 115, 26, 5);
+      const ids = this.visibleChapterIds();
+      const pick = this.handleListNav(gc, ids.length, 200, 115, 26, 5);
       if (inp.bP) { gc.audio?.play(10, false); gc.transitionTo(6); return; }
       if (pick >= 0) {
         const unlocked = this.isChapterUnlocked(gc, pick);
         if (unlocked) {
-          const tgt = chapterMenuToTarget(pick);
+          const fullIdx = CHAPTERS_MENU_IDS.indexOf(ids[pick]);
+          const tgt = chapterMenuToTarget(fullIdx);
           gc.audio?.play(11, false);
           gc.loadChapterRoom(tgt.chapterP, -1, { newChapter: true, side: tgt.side });
         } else {
@@ -521,6 +523,10 @@ export class UiMenus {
       const pick = this.handleListNav(gc, MINIGAMES_MENU_IDS.length, 200, 115, 26, 5);
       if (inp.bP) { gc.audio?.play(10, false); gc.transitionTo(6); return; }
       if (pick >= 0) {
+        if (!this.isMinigameUnlocked(gc, pick)) {
+          gc.audio?.play(12, false);
+          return;
+        }
         const mgId = mgMenuIdToIndex(MINIGAMES_MENU_IDS[pick]);
         gc.audio?.play(11, false);
         gc.startMinigame(mgId, { quickPlay: true, returnState: 23 });
@@ -650,9 +656,35 @@ export class UiMenus {
     }
   }
 
+  chapterUnlockLevel(gc) {
+    return gc.save?.chapterUnlockFf | 0;
+  }
+
+  visibleChapterIds() {
+    return CHAPTERS_MENU_IDS.filter((id) => id !== 167);
+  }
+
   isChapterUnlocked(gc, idx) {
-    if (idx === 2) return false; // Boo! entry 167 hidden/locked in original release
-    return true; // All main/side chapters selectable in web 1:1 edition
+    const ids = this.visibleChapterIds();
+    const id = ids[idx];
+    if (id == null || id === 167) return false;
+    const ff = this.chapterUnlockLevel(gc);
+    // f.java:18606-18633 locks every chapter entry from switch(ff) downward.
+    const lockFrom = {
+      156: 0, 157: 1, 158: 3, 159: 4, 160: 5, 161: 6, 162: 7, 163: 8, 164: 9, 165: 10, 166: 11,
+    };
+    const need = lockFrom[id];
+    if (need == null) return false;
+    if (id === 166) return ff >= 11 && !!gc.save?.gameCompleted;
+    return ff > need;
+  }
+
+  isMinigameUnlocked(gc, menuIdx) {
+    const strId = MINIGAMES_MENU_IDS[menuIdx];
+    const bitByStr = { 188: 0, 190: 1, 189: 2, 191: 3, 192: 4, 193: 5, 194: 6 };
+    const bit = bitByStr[strId];
+    if (bit == null) return false;
+    return (((gc.save?.minigamesMask | 0) >> bit) & 1) === 1;
   }
 
   updateCharSelect(gc) {
@@ -1019,13 +1051,14 @@ export class UiMenus {
       const shell = this.drawMenuShell(gc, ctx, st, 115, safeStr(gc, titleId, "SETTING"));
       this.drawMenuList(gc, ctx, [34, 35], [safeStr(gc, 34, "ON"), safeStr(gc, 35, "OFF")], this.toggleCursor, 0, shell.listCenterY, shell.clipTop, shell.clipH, 30);
     } else if (st === 9) {
-      const labels = CHAPTERS_MENU_IDS.map((id) => safeStr(gc, id, `CH ${id}`));
+      const ids = this.visibleChapterIds();
+      const labels = ids.map((id) => safeStr(gc, id, `CH ${id}`));
       const shell = this.drawMenuShell(gc, ctx, 9, 115, safeStr(gc, 75, "CHAPTERS"));
-      this.drawMenuList(gc, ctx, CHAPTERS_MENU_IDS, labels, this.cursor, this.scroll, shell.listCenterY, shell.clipTop, shell.clipH, 26, (i) => !this.isChapterUnlocked(gc, i));
+      this.drawMenuList(gc, ctx, ids, labels, this.cursor, this.scroll, shell.listCenterY, shell.clipTop, shell.clipH, 26, (i) => !this.isChapterUnlocked(gc, i));
     } else if (st === 23) {
       const labels = MINIGAMES_MENU_IDS.map((id) => safeStr(gc, id, `MG ${id}`));
       const shell = this.drawMenuShell(gc, ctx, 23, 115, safeStr(gc, 187, "MINI-GAMES"));
-      this.drawMenuList(gc, ctx, MINIGAMES_MENU_IDS, labels, this.cursor, this.scroll, shell.listCenterY, shell.clipTop, shell.clipH, 26);
+      this.drawMenuList(gc, ctx, MINIGAMES_MENU_IDS, labels, this.cursor, this.scroll, shell.listCenterY, shell.clipTop, shell.clipH, 26, (i) => !this.isMinigameUnlocked(gc, i));
     } else if (st === 12) {
       this.drawPauseMenu(gc, ctx);
     } else if (st === 16) {
@@ -1093,13 +1126,7 @@ export class UiMenus {
       if (benSpr) drawSpriteAnim(benSpr, ctx, 1, frame, 248, 134, 0, 0, 11);
 
       const bio = expandSimple(safeStr(gc, this.charIdx === 0 ? 1119 : 1120, ""), gc);
-      this.drawWrappedLines(f2, ctx, bio, 200, 158, 344, 0, 17);
-      ctx.fillStyle = "rgba(255,250,240,0.92)";
-      ctx.fillRect(34, 216, 332, 18);
-      ctx.strokeStyle = "#8a6d50";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(34.5, 216.5, 331, 17);
-      drawBitmapText(f2, ctx, "D-PAD PICK  •  A CONFIRM  •  B BACK", 200, 225, 0, 3);
+      this.drawWrappedLines(f2, ctx, bio, 200, 158, 200, 0, 17);
     }
 
     // Active portrait in side corner (f.java:17337): Lena [7] at (0, 201), Ben [0] at (400, 201), mm=1
@@ -1140,12 +1167,6 @@ export class UiMenus {
       ctx.lineWidth = 1.5;
       ctx.strokeRect(6.5, 178.5, 387, 35);
       drawBitmapText(f2, ctx, namePrompt, 16, 196, 0, 6);
-      ctx.fillStyle = this.nameBuf.length >= 2 ? "#e84a9e" : "#8b7da6";
-      ctx.fillRect(290, 182, 98, 28);
-      ctx.strokeStyle = "#ffd152";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(290.5, 182.5, 97, 27);
-      drawBitmapText(f2, ctx, "OK", 339, 196, 4, 3);
     }
   }
 
@@ -1160,7 +1181,7 @@ export class UiMenus {
     // Exact original 6-tab binder frames: 215 + (bj << 1) at (200, 120)
     drawSpriteFrame(ui9, ctx, 215 + (this.pauseTab << 1), 200, 120, 0, 0);
     if (this.pauseTab !== 0) {
-      drawBitmapText(f3, ctx, safeStr(gc, 1219 + this.pauseTab - 1, "PAUSE").toUpperCase(), 200, 40, 0, 3);
+      drawBitmapText(f3, ctx, expandSimple(safeStr(gc, 1219 + this.pauseTab - 1, "PAUSE"), gc).toUpperCase(), 200, 40, 0, 3);
     }
 
     if (this.pauseTab === 0) {
@@ -1220,7 +1241,8 @@ export class UiMenus {
       for (let i = 0; i < 5 && start + i < 15; i++) {
         const idx = start + i;
         const found = (mask >> idx) & 1;
-        drawBitmapText(f2, ctx, `DIARY ${idx + 1}: ${found ? "FOUND" : "LOCKED"}`, 65, 68 + i * 18, idx === this.pauseCursor ? 0 : 2, 20);
+        const page = safeStr(gc, 948, "Diary Page %i").replace("%i", String(idx + 1));
+        drawBitmapText(f2, ctx, page, 65, 68 + i * 18, found ? (idx === this.pauseCursor ? 0 : 1) : 2, 20);
       }
       if ((mask >> this.pauseCursor) & 1) {
         this.drawWrappedLines(f1 || f2, ctx, safeStr(gc, 933 + this.pauseCursor, ""), 50, 166, 284, 0, 20);
@@ -1274,7 +1296,7 @@ export class UiMenus {
     const [tId, bId] = pairs[this.confirmKind] || [29, 28];
     const shell = this.drawMenuShell(gc, ctx, 25, 120, safeStr(gc, tId, "CONFIRM"));
     this.drawWrappedLines(gc.sprites?.font2, ctx, safeStr(gc, bId, "Are you sure?"), 200, shell.clipTop + 14, 180, 0, 17);
-    this.drawMenuList(gc, ctx, [1, 0], [safeStr(gc, 34, "YES"), safeStr(gc, 35, "NO")], this.confirmCursor, 0, shell.clipTop + shell.clipH - 36, shell.clipTop, shell.clipH, 28);
+    this.drawMenuList(gc, ctx, [6, 7], [safeStr(gc, 6, "YES"), safeStr(gc, 7, "NO")], this.confirmCursor, 0, shell.clipTop + shell.clipH - 36, shell.clipTop, shell.clipH, 28);
   }
 
   drawMinimap(gc, ctx) {
@@ -1369,17 +1391,6 @@ export class UiMenus {
     }
     // Corner touch menu button in ui9 frame 135 anchored at (200, 120) -> (3, 201)
     drawSpriteFrame(ui9, ctx, 135, 200, 120, 0, 0);
-    // Room indicator top-right with crisp cream pill for legibility
-    const rName = safeStr(gc, 1109 + (gc.state.roomQ - 1), `ROOM ${gc.state.roomQ}`);
-    const fHud = gc.sprites?.font1 || gc.sprites?.font2;
-    const rw = fHud?.measureWidth ? fHud.measureWidth(rName) : rName.length * 7;
-    const pw = Math.max(44, rw + 12);
-    ctx.fillStyle = "rgba(255,250,240,0.88)";
-    ctx.fillRect(395 - pw, 5, pw, 15);
-    ctx.strokeStyle = "#604a32";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(395.5 - pw, 5.5, pw - 1, 14);
-    drawBitmapText(fHud, ctx, rName, 389, 12, 0, 10);
   }
 
   drawCredits(gc, ctx) {

@@ -1122,7 +1122,7 @@ export class ScriptVm {
           break;
         }
         case 130: h.cameraShake?.(this._readArgI16(0), this._readArgI16(1)); break;
-        case 131: h.setFade?.(this._readArgI16(0)); break;
+        case 131: h.flashWhite?.(this._readArgI16(0)); break;
         case 132: this.dispatchAction(116, this._readArgI16(0)); break;
         case 133: {
           const idx = this._readArgI16(0), mode = this._readArgI16(1), val = this._readArgI16(2);
@@ -1665,13 +1665,13 @@ export class ScriptVm {
         if (!this.enqueueTrigger(a1)) h.dispatchTrigger?.(a1);
         return;
       case 117: if (this.storyProgress <= a1) this.storyProgress = a1; return;
-      case 118: h.setNpcFlag134?.(a1); return;
-      case 119: h.setNpcFlag137?.(a1); return;
+      case 118: h.giveItem?.(a1); return;
+      case 119: h.removeItem?.(a1); return;
       case 120: h.addReputation?.(a1); return;
       case 121: h.setPropOcclusion?.(a1 + 10000, a2); return;
       case 122: h.npcWalkToObj?.(a1, a2); return;
       case 123: h.cameraShake?.(a1, a2); return;
-      case 124: h.setFade?.(a1); return;
+      case 124: h.flashWhite?.(a1); return;
       case 125: h.setOutfitGlobalLock?.(a1 === 0); return;
       default:
         this.unknownActionCount++;
@@ -1943,7 +1943,8 @@ export class DialogUi {
       gc?.packs,
       true
     );
-    this.lines = fontWrap(font, this.textExpanded, maxW);
+    // Keep \[sprite|pal|anim] so BitmapFont can reserve width and draw the /7[31] icon.
+    this.lines = fontWrap(font, this.textExpanded.replace(/(^|[^\\])_/g, "$1"), maxW);
     const lh = Math.max(9, fontLineH(font, 11));
     this.linesPerPage = Math.max(1, Math.floor(boxH / lh));
     this.totalPages = Math.max(1, Math.ceil(this.lines.length / this.linesPerPage));
@@ -2488,10 +2489,12 @@ export class DialogUi {
       : Math.floor((totalChars * this.revealMs) / Math.max(1, this.revealDurationMs));
     let drawn = 0;
     for (let ln = start; ln < end; ln++) {
-      const line = this.lines[ln];
-      const part = this.revealMs >= this.revealDurationMs
+      const line = typeof this.lines[ln] === "string" ? this.lines[ln] : String(this.lines[ln]?.text ?? "");
+      let part = this.revealMs >= this.revealDurationMs
         ? line
         : line.slice(0, Math.max(0, visChars - drawn));
+      const openIcon = part.lastIndexOf("\\[");
+      if (openIcon !== -1 && part.indexOf("]", openIcon) === -1) part = part.slice(0, openIcon);
       if (part) {
         fontDraw(font2, ctx, part, 10, 168 + (ln - start) * lh, 0, 0);
       }
@@ -2711,6 +2714,10 @@ export class NarrativeEngine {
     return this.script.activeCineCount > 0;
   }
 
+  closeDialog() {
+    this.dialog.close();
+  }
+
   triggerScript(id, callerId = -1) {
     if (id === undefined || id === null || id < 0) return false;
     if (this.script.enqueueTrigger(id)) return true;
@@ -2732,6 +2739,7 @@ export class NarrativeEngine {
   }
 
   loadChapterRoom(roomBytes, chapBytes, chapCineBytes, chapterP, roomQ, actorIds = [], trigEntityIds = []) {
+    this.dialog.close();
     this.script.resetForChapterLoad();
     if (chapBytes) {
       let pos = 0;
@@ -2864,7 +2872,11 @@ export class NarrativeEngine {
     if (this.dialog.mode !== 0) {
       const active = this.dialog.update(gc, this.dia, dtMs);
       if (!active && this.dialog.mode === 0) {
-        if ((gc?.state?.subState ?? 0) !== 0 && !this.script.running) {
+        const sub = gc?.state?.subState ?? 0;
+        if (sub === 9 && gc?.world?.reputation) {
+          gc.world.reputation.completeLevelUp();
+        }
+        if (sub !== 0 && sub !== 27 && !this.script.running) {
           gc?.setSubState?.(0);
         }
       }

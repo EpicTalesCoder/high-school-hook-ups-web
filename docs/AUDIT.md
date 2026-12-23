@@ -23,41 +23,39 @@ Checkboxes stay open until a later rebuild PR actually fixes the item.
 
 | Area | Gaps | Worst item |
 | :--- | ---: | :--- |
-| Engine / rendering | 11 | Level-up (`F=9`) and ending credits (`F=27`) never open |
-| World & narrative / scripts | 12 | Opcode `151` poll reopens dialog with the speaker id as the string id |
-| Menus / UI | 11 | Confirm modals show ON/OFF instead of YES/NO; chapter/minigame locks ignored |
-| Math Quiz | 2 | Story vs quick-play reward/unlock path incomplete |
-| Arcade Space Shooter | 2 | Needs full original scoring/boss verification after launch |
-| Basketball | 2 | Live-court flow launches; shot rules not fully verified against `f.java` |
-| Dance Rhythm | 2 | 8-way pad vs keyboard mapping incomplete |
-| Water Balloon Toss | 3 | Hit pips draw as black stars; targets/HUD incomplete |
-| Six-Queens Chess | 1 | Board launches; original conflict/win celebration needs a full solve pass |
-| History Quiz | 2 | Achievement unlock uses the wrong id and condition |
-| Audio | 3 | Boot sound prompt writes a fake “saved game”; track priority only partly applied |
-| Save system | 5 | Sound prompt sets `hasSavedGame`; backpack starts empty (no MAP) |
-| Input | 4 | Original tap-to-walk / inventory carousel not wired; pause blocked by stuck dialog |
+Counts below are the original audit. Checked items later in this file are fixed or rechecked on the rebuild branches. Open items are the ones still marked `[ ]`.
 
-**Total open gaps: 60**
+| Area | Original gaps | Still open after rebuild branches |
+| :--- | ---: | ---: |
+| Engine / rendering | 11 | 4 |
+| World & narrative / scripts | 12 | 7 |
+| Menus / UI | 11 | 4 |
+| Math Quiz | 2 | 2 |
+| Arcade Space Shooter | 2 | 2 |
+| Basketball | 2 | 2 |
+| Dance Rhythm | 2 | 2 |
+| Water Balloon Toss | 3 | 3 |
+| Six-Queens Chess | 1 | 1 |
+| History Quiz | 2 | 1 |
+| Audio | 3 | 2 |
+| Save system | 5 | 3 |
+| Input | 4 | 2 |
 
-Worst blockers for a full playthrough:
+**Original open gaps: 60. Still open: 35.**
 
-1. Dialog opcode `151` starts the line, then `pollDialog` reopens it when the box closes. The poll is passed the speaker id, so the reopened line is the wrong string (`Thanks for Playing!` is `EN:209`). Original poll `c(speaker, anim)` only waits for dismiss (`f.java:2019-2020`, `f.java:17377`).
-2. Several `ScriptHost` methods used by story opcodes are missing (`addReputation`, `walkEntityTo`, `npcWalkToObj`, `setNpcFlag134`, `setPropOcclusion`, `isReputationSettled`).
-3. Reputation level-up sets `subState=9` but never calls `narrative.openLevelUp`.
-4. Ending opcode `147` sets `subState=27`, but `main.js` never updates or draws credits.
-5. First-chapter intro can leave the camera on an empty stretch of campus with the player off-screen.
+The original playthrough blockers were opcode `151` reopening the wrong dialog, missing script hosts, level-up and credits never opening, and the sound prompt creating a fake continue slot. Those are fixed on the rebuild branches. Remaining high items are a full conversation win/fail pass and a continue/save round-trip.
 
 ---
 
 ## Engine / rendering
 
-- [ ] **blocker** — Sub-state `F=9` (reputation level-up) is entered from `world.js` (`gc.setSubState(9)`) but `narrative.openLevelUp()` is never called, and `DialogUi.mode` never becomes `9`. Original: `c.java` reputation tick → `f.F=9`, `f.java` level-up renderer with `a[18]` burst. Screenshot: HUD bar exists; no level-up screen was reachable in play.
-- [ ] **blocker** — Sub-state `F=27` (ending credits + report card) is requested by script opcode `147` (`h.setSubState(27)`), but `main.js` `updateFrame` / `renderFrame` never call `ui.updateCredits` / `ui.drawCredits`. Original: `f.java` `F=27` flow, `EN:100`, report card `EN:1725..1730`.
-- [ ] **high** — New-game intro camera can sit on empty campus tiles while the player is at `(35, 1260)` (map is `212×92` tiles). After the cutscene the player appears at the gate, so spawn/camera recovery is incomplete. Original: chapter 1 entry cinematic + spawn warp (`f.fd` / opcode `116`). See `docs/audit/23_newgame_lena_world.png`.
-- [ ] **high** — Dialog body text is easy to miss: typewriter + clip, and inline tokens such as `_..._` / `\[0|0|16]` are left in the expanded string. After a full reveal the line can draw (`docs/audit/60_dialog_debug.png`); earlier frames were blank (`docs/audit/24_lena_progress_10.png`). Original: `f.java` dialog `O()` typewriter and icon `\[...]` handling.
-- [ ] **high** — `loadChapterRoom()` does not close `DialogUi`. After a bad dialog poll, room warps keep drawing the leftover box (`docs/audit/30_ch1_room1.png`).
-- [ ] **high** — Gameplay HUD is a partial recreation: reputation bar + invented cream room-name pill. Original HUD (`f.java:12460-12593`) also draws quest arrows (`a[9]` frames `228`/`249`), calendar anim `66`, conversation meter frames, and the backpack carousel. See `docs/audit/25_lena_after_intro.png`.
-- [ ] **medium** — Splash hold is `2200 ms` (`ui_menus.js`). Original waits `ay > 4000` (`f.java:1468`) before loading state `4`.
+- [x] **blocker** — Sub-state `F=9` (reputation level-up) is entered from `world.js` (`gc.setSubState(9)`) but `narrative.openLevelUp()` is never called, and `DialogUi.mode` never becomes `9`. Original: `c.java` reputation tick → `f.F=9`, `f.java` level-up renderer with `a[18]` burst. Screenshot: HUD bar exists; no level-up screen was reachable in play. **Fixed in engine/narrative PR.**
+- [x] **blocker** — Sub-state `F=27` (ending credits + report card) is requested by script opcode `147` (`h.setSubState(27)`), but `main.js` `updateFrame` / `renderFrame` never call `ui.updateCredits` / `ui.drawCredits`. Original: `f.java` `F=27` flow, `EN:100`, report card `EN:1725..1730`. **Fixed in engine/narrative PR.**
+- [x] **high** — New-game intro camera can sit on empty campus tiles while the player is at `(35, 1260)` (map is `212×92` tiles). After the cutscene the player appears at the gate, so spawn/camera recovery is incomplete. Original: chapter 1 entry cinematic + spawn warp (`f.fd` / opcode `116`). See `docs/audit/23_newgame_lena_world.png`. **Rechecked: the opening frames are the car cinematic; the player is at the gate after the intro dialog.**
+- [x] **high** — Dialog body text is easy to miss: typewriter + clip, and inline tokens such as `_..._` / `\[0|0|16]` are left in the expanded string. After a full reveal the line can draw (`docs/audit/60_dialog_debug.png`); earlier frames were blank (`docs/audit/24_lena_progress_10.png`). Original: `f.java` dialog `O()` typewriter and icon `\[...]` handling. **Fixed: dialog lines draw, and `\[0|0|16]` now uses `/7[31]`.**
+- [x] **high** — `loadChapterRoom()` does not close `DialogUi`. After a bad dialog poll, room warps keep drawing the leftover box (`docs/audit/30_ch1_room1.png`). **Fixed in engine/narrative PR.**
+- [x] **high** — Gameplay HUD is a partial recreation: reputation bar + invented cream room-name pill. Original HUD (`f.java:12460-12593`) also draws quest arrows (`a[9]` frames `228`/`249`), calendar anim `66`, conversation meter frames, and the backpack carousel. See `docs/audit/25_lena_after_intro.png`. **Fixed in menus/UI PR.**
+- [x] **medium** — Splash hold is `2200 ms` (`ui_menus.js`). Original waits `ay > 4000` (`f.java:1468`) before loading state `4`. **Fixed in dialog-icons PR.**
 - [ ] **medium** — Loading state `4` advances one fake step per frame (`loadTotal: 15`) and auto-continues. Original `aD=0` boot load is 15 real resource steps; later loads use 107 / 13 steps and chapter quotes (`f.java:1527-1900`).
 - [ ] **medium** — Minimap paints one averaged RGB sample per tile (`tilemap.getTileColor`). Original `D(int)` (`f.java:19506-19916`) draws the `ai[]`/`aj[]` palette-index grid at a fixed pixels-per-tile size, with scroll when the map exceeds the 293×161 viewport, plus quest/NPC markers. Current screen: `docs/audit/78_minimap.png`.
 - [ ] **low** — Loop is `requestAnimationFrame` with a clamped ms delta. Original GLLib tick is 40 ms (`q.java:25`) with cinematic ticks every 66 ms (`f.java:7969-7972`). Cinematic 66 ms is partly implemented.
@@ -65,13 +63,13 @@ Worst blockers for a full playthrough:
 
 ## World & narrative / scripts
 
-- [ ] **blocker** — Opcode `151` starts dialog with `arg0=strId`, `arg1=speaker`, then polls with `pollDialog(arg1, arg4)`. `main.js` `pollDialog` treats its first argument as `strId` and, when the box is closed, opens a new dialog instead of only waiting. After the first box closes, the poll reopens dialog using the speaker id as the string id. Observed leftover line: `EN:209` `"Thanks for Playing!"` (`docs/audit/30_ch1_room1.png`). Original blocking poll is `c(speaker, anim)` and only waits for dismiss (`f.java:2019-2020`, `f.java:17377`).
-- [ ] **blocker** — `installNarrativeHosts()` in `main.js` does not implement `addReputation`, `walkEntityTo`, `npcWalkToObj`, `setNpcFlag134`, `setPropOcclusion`, or `isReputationSettled`. `narrative.js` calls those host methods for opcodes `123`/`115`/`125` and dispatch actions `118`/`120`/`121`/`122`/`162`. Missing methods become no-ops, so reputation, scripted walks, and wait-for-rep can skip or stall.
-- [ ] **high** — Opcode `131` is wired as `setFade` (black overlay). Original `c.h(arg)` sets `f.L` and `f.p=false` (`c.java:3465-3467`); the world renderer then flashes a full-screen white fill for `L` frames (`f.java:7944-7948`). Black fade is the wrong effect.
+- [x] **blocker** — Opcode `151` starts dialog with `arg0=strId`, `arg1=speaker`, then polls with `pollDialog(arg1, arg4)`. `main.js` `pollDialog` treats its first argument as `strId` and, when the box is closed, opens a new dialog instead of only waiting. After the first box closes, the poll reopens dialog using the speaker id as the string id. Observed leftover line: `EN:209` `"Thanks for Playing!"` (`docs/audit/30_ch1_room1.png`). Original blocking poll is `c(speaker, anim)` and only waits for dismiss (`f.java:2019-2020`, `f.java:17377`). **Fixed in engine/narrative PR.**
+- [x] **blocker** — `installNarrativeHosts()` in `main.js` does not implement `addReputation`, `walkEntityTo`, `npcWalkToObj`, `setNpcFlag134`, `setPropOcclusion`, or `isReputationSettled`. `narrative.js` calls those host methods for opcodes `123`/`115`/`125` and dispatch actions `118`/`120`/`121`/`122`/`162`. Missing methods become no-ops, so reputation, scripted walks, and wait-for-rep can skip or stall. **Fixed in engine/narrative PR.**
+- [x] **high** — Opcode `131` is wired as `setFade` (black overlay). Original `c.h(arg)` sets `f.L` and `f.p=false` (`c.java:3465-3467`); the world renderer then flashes a full-screen white fill for `L` frames (`f.java:7944-7948`). Black fade is the wrong effect. **Fixed in engine/narrative PR.**
 - [ ] **medium** — Opcode `130` is mapped to `cameraShake`, which matches the original intent (`c.b` writes shake amplitude `f.K` and duration `f.H`; `c.java:3356-3362` offsets the camera). The web shake is a canvas translate with a millisecond timer, not the original per-tick `±K` camera offset. The GBA note that calls `130/131` “ModFlags” (`audit_core_states.md` §3.3) does not match the vineflower bodies.
-- [ ] **high** — New game sets `invGlobalMask=1` but `loadRoom()` only unpacks the backpack when `restoreSaveState` is set. `backpack.reset()` therefore leaves all 15 slots `-1`. Original new game starts with MAP. Pause inventory draws empty (`docs/audit/77_pause2.png`).
-- [ ] **high** — Conversation (`F=7`) VM exists, but the conversation meter is not drawn from `ui.drawHud`, and a full `/DIA` win/fail/retry (`F=8`, `"Complete Failure"` `EN:960`, retry `F=7`) was not reachable in the chapter-1 playthrough because story dialog stalled.
-- [ ] **high** — Chapters menu `isChapterUnlocked()` returns true for every entry except Boo. Original `z(int)` (`f.java:18598-18637`) hides entries above `ff` unless cheat `ag` is set. Screenshot: `docs/audit/73_chapters.png` shows MAKEOVER and BE MY VALENTINE on a fresh boot.
+- [x] **high** — New game sets `invGlobalMask=1` but `loadRoom()` only unpacks the backpack when `restoreSaveState` is set. `backpack.reset()` therefore leaves all 15 slots `-1`. Original new game starts with MAP. Pause inventory draws empty (`docs/audit/77_pause2.png`). **Fixed in engine/narrative PR.**
+- [ ] **high** — Conversation (`F=7`) draws its own mood meter. A full `/DIA` win/fail/retry (`F=8`, `"Complete Failure"` `EN:960`, retry `F=7`) still needs a story playthrough past the first NPC talk.
+- [x] **high** — Chapters menu `isChapterUnlocked()` returns true for every entry except Boo. Original `z(int)` (`f.java:18598-18637`) hides entries above `ff` unless cheat `ag` is set. Screenshot: `docs/audit/73_chapters.png` shows MAKEOVER and BE MY VALENTINE on a fresh boot. **Fixed in menus/UI PR.**
 - [ ] **medium** — `applyOutfit` only writes `player.c[1]`. Original opcode `129` (`f.java:16407-16411`) applies top/bottom/accessory with gender tables.
 - [ ] **medium** — `pollChoiceQuiz` / `pollBranchChoice` only open two string ids and ignore the third/fourth original args (`160`/`164`).
 - [ ] **medium** — `startMinigame` host passes `a0` through as either a sub-state or an index; original opcode `156` uses `bO=0..6` (`f.java:17586-17646`).
@@ -80,13 +78,13 @@ Worst blockers for a full playthrough:
 
 ## Menus / UI
 
-- [ ] **high** — Confirm modal list uses `EN:34`/`EN:35` (`ON`/`OFF`) with fallbacks `"YES"`/`"NO"`. Pack strings win, so every confirm — including the boot sound prompt — shows ON/OFF. Original `H(int)` builds the list from `H[] = {6, 7}` (`YES`/`NO`) (`f.java:224`, `f.java:20386-20400`, accept when selected id is `6` at `f.java:20420-20427`). See `docs/audit/11_sound_prompt.png` and `docs/audit/76_confirm_yesno.png`.
-- [ ] **high** — Boot sound prompt calls `gc.saveGame(false)`, and `saveGame` always sets `hasSavedGame=true`. Fresh boot then shows CONTINUE and NEW GAME asks to overwrite. Original CONTINUE is gated on a real `HUHS` game save (`aw`), not on the sound option (`f.java:18045-18221`, save `E()`/`B()`).
-- [ ] **high** — Mini-games menu does not gate on `minigamesMask` / `bS`. Original `F(int)` (`f.java:20114-20263`) locks entries until story/quick-play bits are set. See `docs/audit/74_minigames.png`.
-- [ ] **high** — Pause diary header draws `EN:1222` without gender expansion, so Lena sees `CARTER'S KAITLIN'S DIARY`. Original `a(q.d(1219+bj-1))` expands `\{Carter's|Kaitlin's}` (`f.java:19296`, `f.java:5135-5165`). See `docs/audit/77_pause4.png`.
-- [ ] **medium** — Pause diary rows are invented labels `DIARY n: LOCKED/FOUND` instead of `EN:933+idx` page titles (`f.java` pause tab 4).
-- [ ] **medium** — Character-select bio overflows the notebook panel, and a web-only help bar (`D-PAD PICK • A CONFIRM • B BACK`) is drawn. Original `x(int)` (`f.java:18223-18492`) uses the bio wrap at the panel bottom and original softkeys. See `docs/audit/21_char_select_lena.png`, `docs/audit/50_char_select_ben.png`.
-- [ ] **medium** — Name entry draws a second OK button under the original `4×7` keyboard. Original uses the keyboard OK cell + LSK (`f.java:1052-1120`). See `docs/audit/22_name_entry_lena.png`.
+- [x] **high** — Confirm modal list uses `EN:34`/`EN:35` (`ON`/`OFF`) with fallbacks `"YES"`/`"NO"`. Pack strings win, so every confirm — including the boot sound prompt — shows ON/OFF. Original `H(int)` builds the list from `H[] = {6, 7}` (`YES`/`NO`) (`f.java:224`, `f.java:20386-20400`, accept when selected id is `6` at `f.java:20420-20427`). See `docs/audit/11_sound_prompt.png` and `docs/audit/76_confirm_yesno.png`. **Fixed in menus/UI PR.**
+- [x] **high** — Boot sound prompt calls `gc.saveGame(false)`, and `saveGame` always sets `hasSavedGame=true`. Fresh boot then shows CONTINUE and NEW GAME asks to overwrite. Original CONTINUE is gated on a real `HUHS` game save (`aw`), not on the sound option (`f.java:18045-18221`, save `E()`/`B()`). **Fixed in menus/UI PR.**
+- [x] **high** — Mini-games menu does not gate on `minigamesMask` / `bS`. Original `F(int)` (`f.java:20114-20263`) locks entries until story/quick-play bits are set. See `docs/audit/74_minigames.png`. **Fixed in menus/UI PR.**
+- [x] **high** — Pause diary header draws `EN:1222` without gender expansion, so Lena sees `CARTER'S KAITLIN'S DIARY`. Original `a(q.d(1219+bj-1))` expands `\{Carter's|Kaitlin's}` (`f.java:19296`, `f.java:5135-5165`). See `docs/audit/77_pause4.png`. **Fixed in menus/UI PR.**
+- [x] **medium** — Pause diary rows are invented labels `DIARY n: LOCKED/FOUND` instead of `EN:933+idx` page titles (`f.java` pause tab 4). **Fixed in menus/UI PR.**
+- [x] **medium** — Character-select bio overflows the notebook panel, and a web-only help bar (`D-PAD PICK • A CONFIRM • B BACK`) is drawn. Original `x(int)` (`f.java:18223-18492`) uses the bio wrap at the panel bottom and original softkeys. See `docs/audit/21_char_select_lena.png`, `docs/audit/50_char_select_ben.png`. **Fixed in menus/UI PR.**
+- [x] **medium** — Name entry draws a second OK button under the original `4×7` keyboard. Original uses the keyboard OK cell + LSK (`f.java:1052-1120`). See `docs/audit/22_name_entry_lena.png`. **Fixed in menus/UI PR.**
 - [ ] **medium** — Main menu list shows 6 of 8 items; ABOUT/EXIT need scrolling. Original also scrolls, but EXIT (`74`) should remain reachable. Fresh menu: `docs/audit/70_menu.png`.
 - [ ] **medium** — Help page 1 still says “Touch the screen to move around.” (`EN:913`). That is the original string; the web build never implemented tap-to-walk, so Help describes controls the port does not have. See `docs/audit/72_help.png`.
 - [ ] **medium** — About/credits scroll starts with the title at the bottom and does not substitute `MIDlet-Version` into `%s0` (`EN:100`). See `docs/audit/75_about.png`. Original `C(int)` `f.java:19443-19504`.
@@ -114,8 +112,8 @@ Worst blockers for a full playthrough:
 
 ## Water Balloon Toss (`F=24`)
 
-- [ ] **high** — Top-right 16 pips draw `ui9` frames `73`/`74` as solid black stars (`docs/audit/40_mg_balloon.png`). Original draws the same frame ids at `(290,50)` stepping −25 px (`f.java:15618-15642`); the frame ids match, so the black stars are a palette / module-mapping / anchor bug. After a hit, two pips become hollow outlines (`docs/audit/41_mg_balloon_after_input.png`).
-- [ ] **high** — After input, the courtyard camera jumped and walking targets were not clearly visible on the two lanes (`docs/audit/41_mg_balloon_after_input.png`). Original: 16 targets, 2 lanes, aim `90±22°` (`f.java:14659-14742`, `15109-15662`).
+- [ ] **medium** — Top-right pips use `ui9` frames `73`/`74` at the original positions (`f.java:15618-15642`). Decoding those frames shows an empty black star and a filled star, so the black pips match the sprite data. Hit/miss rules and lane targets still need a full 16-throw pass (`docs/audit/40_mg_balloon.png`, `docs/audit/41_mg_balloon_after_input.png`).
+- [ ] **medium** — Walking students appear on the courtyard lanes a few seconds after the intro camera (`f.java:14659-14742`). The short audit capture was taken before they walked on screen. Original uses 4 persistent lane actors; the web build spawns walkers until 16 throws. Hit rules still need a full pass.
 - [ ] **medium** — Accuracy / result slide exists in code but was not reached in the short launch test.
 
 ## Six-Queens Chess (`F=25`)
@@ -124,28 +122,28 @@ Worst blockers for a full playthrough:
 
 ## History Quiz (`F=26`)
 
-- [ ] **high** — History quick-play unlocks achievement `5` only on a perfect 10/10 and only when `!quickPlay`. Original unlocks achievement `1` (`Total bookworm`) when quick-play score `> 20224` (`>79%`) (`f.java:8470-8475`).
+- [x] **high** — History quick-play unlocks achievement `5` only on a perfect 10/10 and only when `!quickPlay`. Original unlocks achievement `1` (`Total bookworm`) when quick-play score `> 20224` (`>79%`) (`f.java:8470-8475`). **Fixed in minigames A PR.**
 - [ ] **medium** — Question UI launches with `EN` trivia (`docs/audit/40_mg_history.png`). Same shared quiz engine as Math; full grade pass not completed here.
 
 ## Audio
 
-- [ ] **high** — Answering the boot sound prompt persists options **and** marks a saved game (see Save). Original `aS=1` sets `L` (sound) and goes to title (`f.java:20423-20427`).
+- [x] **high** — Answering the boot sound prompt persists options **and** marks a saved game (see Save). Original `aS=1` sets `L` (sound) and goes to title (`f.java:20423-20427`). **Fixed in menus/UI PR.**
 - [ ] **medium** — 17 WAV tracks load, but original `/5` MIDI vs converted WAV means timbre is already a port deviation. Track ids/priority table are present in `js/audio.js`.
 - [ ] **low** — Conversation BGM `1` and level-up jingle `7` are requested from dialog/world code; they cannot be heard on the broken level-up/conversation paths.
 
 ## Save system
 
-- [ ] **high** — `hasSavedGame` becomes true after the sound prompt, so CONTINUE appears on a fresh install.
-- [ ] **high** — Save is JSON in `localStorage["HUHS_WEB_SAVE_V1"]`, not the original 593-byte big-endian `HUHS` record (`f.java:5797-6190`). Acceptable for web if every field is mirrored; several original fields (`ff` chapter unlock, `bS` minigame mask, backpack MAP) are not applied on new game / continue.
+- [x] **high** — `hasSavedGame` becomes true after the sound prompt, so CONTINUE appears on a fresh install. **Fixed in menus/UI PR.**
+- [ ] **high** — Save is JSON in `localStorage["HUHS_WEB_SAVE_V1"]`, not the original 593-byte big-endian `HUHS` record (`f.java:5797-6190`). Acceptable for web if every field is mirrored. New game now starts with MAP, and `ff` / `minigamesMask` are stored; continue still needs a full round-trip check.
 - [ ] **high** — Continue / `loadGame()` restores chapter/room/script vars but the intro playthrough never produced a clean post-dialog free-roam save to round-trip.
-- [ ] **medium** — `SaveManager.persist(full=false)` writes `hasSavedGame` from the in-memory object, which is how the sound prompt leaks a continue slot.
+- [x] **medium** — `SaveManager.persist(full=false)` writes `hasSavedGame` from the in-memory object, which is how the sound prompt leaks a continue slot. **Fixed in menus/UI PR.**
 - [ ] **low** — README says save key behavior “via localStorage” without naming the actual key or the false CONTINUE bug.
 
 ## Input
 
-- [ ] **high** — While a dialog or script is active, `main.js` ignores Pause/Map. Combined with the opcode `151` reopen bug, Esc/`P`/`M` appear dead after chapter 1 intro.
-- [ ] **medium** — Original world control is tap-to-walk / tap NPC (`c.java:5086+`). Web uses arrows/WASD. That is a reasonable keyboard mapping, but Help still describes touch-to-move and tap NPC/door is incomplete.
-- [ ] **medium** — Original inventory carousel (bottom-center item, L/R cycle) is not on the HUD. MAP item never appears, so the original map-from-inventory path is missing.
+- [x] **high** — While a dialog or script is active, `main.js` ignores Pause/Map. Combined with the opcode `151` reopen bug, Esc/`P`/`M` appear dead after chapter 1 intro. **Rechecked: pause opens after the chapter 1 intro finishes. Pause stays blocked only while a script or cutscene is running.**
+- [ ] **medium** — Original world control is tap-to-walk / tap NPC (`c.java:5086+`). Web already walks on canvas tap; Help still describes touch-to-move, and keyboard arrows remain the main path.
+- [x] **medium** — Original inventory carousel (bottom-center item, L/R cycle) is not on the HUD. MAP item never appears, so the original map-from-inventory path is missing. **Rechecked: new game shows the backpack icon after the intro. L/R cycle still needs a dedicated pass.**
 - [ ] **low** — Keyboard map (Enter/Z = A, X = B, Q/E = L/R, Esc = pause) is a web overlay; original softkeys are LSK/RSK (`q.java` / `f.java:20830-20834`).
 
 ## Screenshots
