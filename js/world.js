@@ -3523,13 +3523,16 @@ export class WorldEngine {
     // Entities bucket 0 (bg effects/rain)
     this._renderBucket(ctx, gc, 0);
 
-    // Layer 1: Y-sorted characters, NPCs, props, doors, pickups
-    this._renderBucket(ctx, gc, 1);
+    // Layer 1 props with depth <= 100 sit under the campus overlay.
+    // The school-gate sign uses depth 200 (c[6]=1), so it draws after the brick pillars (c.java:5378-5380, c.java:2159-2163).
+    this._renderBucket(ctx, gc, 1, false);
 
     // Overlay Tilemap (Q=5 Campus / Q=9 Garden canopies/roofs overlap characters!)
     if (gc?.tilemap && typeof gc.tilemap.drawOverlay === "function") {
       gc.tilemap.drawOverlay(ctx, camX, camY);
     }
+
+    this._renderBucket(ctx, gc, 1, true);
 
     // Inactive p=52 room fog rectangles (c.java:700-725)
     if (this.player) {
@@ -3545,12 +3548,13 @@ export class WorldEngine {
     this.particles.render(ctx, gc, gc?.state?.subState === 6);
   }
 
-  _renderBucket(ctx, gc, b) {
+  _renderBucket(ctx, gc, b, foregroundOnly = null) {
     const list = this.buckets[b];
     const ui9 = gc?.sprites?.ui9 || null;
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       if (e.hidden || e.type === -1 || !this._isOnScreen(e)) continue;
+      if (foregroundOnly !== null && ((e.depthW | 0) > 100) !== foregroundOnly) continue;
       const sx = Math.round(e.screenX);
       const sy = Math.round(e.screenY);
 
@@ -3675,7 +3679,7 @@ export class WorldEngine {
     }
 
     // Crisp subtle interact prompt icon above top-priority interactable entity
-    if (b === 1 && this.interactSlots.some(Boolean) && gc?.state?.subState === 0) {
+    if (b === 1 && foregroundOnly !== false && this.interactSlots.some(Boolean) && gc?.state?.subState === 0) {
       let top = null;
       for (let s = INTERACT_SLOT_CAP - 1; s >= 0; s--) {
         if (this.interactSlots[s]) { top = this.interactSlots[s]; break; }
