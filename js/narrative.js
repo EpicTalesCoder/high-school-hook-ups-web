@@ -2429,12 +2429,6 @@ export class DialogUi {
     const font3 = gc?.sprites?.font3;
     const nowMs = gc?.state?.nowMs ?? 0;
 
-    // Portrait behind speech box matching f.java:9114-9148 & ui9 anim 21/22 (+81 -> y=201)
-    if (this.speakerId >= 0) {
-      const px = this.speakerSide === 1 ? 400 : 0;
-      this._drawPortrait(ctx, gc, this.speakerId, this.portraitAnim, px, 201, this.speakerSide === 1, true);
-    }
-
     // Real /7[21] animated dialog frame (a[4])
     const animId = DIALOG_BOX_ANIMS[this.boxState]?.[this.speakerSide] ?? DIALOG_BOX_ANIMS[2][this.speakerSide];
     if (!drawAnimSafe(ui9, ctx, animId, this.boxAFrame, 200, 130, 0, 0)) {
@@ -2445,6 +2439,12 @@ export class DialogUi {
     }
 
     if (this.boxState !== 2) return;
+
+    // Portrait is drawn after the speech box so the bar does not cover it (f.java:10021-10036, anchor y = portrait.b - 39).
+    if (this.speakerId >= 0) {
+      const px = this.speakerSide === 1 ? 400 : 0;
+      this._drawPortrait(ctx, gc, this.speakerId, this.portraitAnim, px, 201, this.speakerSide === 1, true);
+    }
 
     // Speaker name header (f.java:10038-10062)
     if (this.speakerNameStrId >= 0) {

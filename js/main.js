@@ -1052,6 +1052,14 @@ function updateFrame(dtMs) {
   if (st === 15) {
     // World Exploration, Narrative, Cutscenes & HUD shortcuts
     if ((narrative.dialogUi?.mode ?? 0) !== 0 || narrative.isCutsceneActive() || narrative.isScriptRunning()) {
+      if (narrative.isCutsceneActive() && input.pointerJustDown) {
+        if (hitRect(input.pointerX, input.pointerY, 140, 180, 50, 40)) {
+          narrative.script?.endForegroundCinematic?.();
+        } else if (hitRect(input.pointerX, input.pointerY, 210, 180, 50, 40)) {
+          gc.transitionTo(12);
+          return;
+        }
+      }
       narrative.update(gc, dtMs);
       world.update(gc, dtMs);
       return;
@@ -1102,6 +1110,12 @@ function renderFrame() {
       ui.drawHud(gc, ctx);
     }
     narrative.draw(ctx, gc);
+    if (narrative.isCutsceneActive()) {
+      // Cutscene chrome: skip frame 63 at (165, 201), pause frame 62 at (235, 201) (f.java:6585-6591).
+      const touch36 = gc.sprites?.touch36;
+      touch36?.drawFrame?.(ctx, 63, 165, 201, 0, 0, null);
+      touch36?.drawFrame?.(ctx, 62, 235, 201, 0, 0, null);
+    }
 
     if (runtimeOverlays.chapterBannerMs > 0) {
       ctx.fillStyle = "rgba(18,12,38,0.82)";
