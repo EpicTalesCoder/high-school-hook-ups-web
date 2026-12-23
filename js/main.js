@@ -294,7 +294,7 @@ const gc = {
         gc.save.quests = narrative.script.quests.map((q) => Array.from(q));
       }
     }
-    gc.save.hasSavedGame = true;
+    if (full) gc.save.hasSavedGame = true;
     SaveManager.persist(gc.save, full);
   },
 
@@ -357,10 +357,23 @@ const gc = {
 
   loadChapterRoom(chapterP, roomQ, opts = {}) {
     gc.state.chapterP = chapterP | 0;
+    if (opts.newChapter || opts.newGame) {
+      const side = !!opts.side;
+      let ff = gc.save.chapterUnlockFf | 0;
+      if (chapterP === 11) ff = Math.max(ff, 1);
+      else if (chapterP === 12) ff = Math.max(ff, side ? 4 : 3);
+      else if (chapterP === 13) ff = Math.max(ff, side ? 6 : 5);
+      else if (chapterP === 14) ff = Math.max(ff, side ? 8 : 7);
+      else if (chapterP === 15) ff = Math.max(ff, side ? 10 : 9);
+      else if (chapterP === 16) ff = Math.max(ff, 11);
+      else if (chapterP === 17) ff = Math.max(ff, 2);
+      gc.save.chapterUnlockFf = ff;
+    }
     gc.state.playerGender = gc.save.gender ?? gc.state.playerGender;
     gc.state.playerName = gc.save.playerName || gc.state.playerName;
     narrative.closeDialog?.();
     if (opts.newGame) {
+      gc.save.chapterUnlockFf = 1;
       world.backpack.reset();
       world.reputation.reset();
       narrative.script.clear();
@@ -489,6 +502,9 @@ const gc = {
   finishMinigame(res) {
     runtimeOverlays.lastMinigameWon = !!res?.won;
     runtimeOverlays.lastMinigameScore = res?.score | 0;
+    if (res?.quickPlay && runtimeOverlays.activeMinigameId >= 0) {
+      gc.save.minigamesMask = (gc.save.minigamesMask | (1 << runtimeOverlays.activeMinigameId)) >>> 0;
+    }
     if (res?.unlockAchievementId >= 0) {
       gc.save.achievementsMask = (gc.save.achievementsMask | (1 << res.unlockAchievementId)) >>> 0;
       gc.showToast(packs.getString(1224 + (res.unlockAchievementId << 1)) || "Achievement Unlocked!", 2500);

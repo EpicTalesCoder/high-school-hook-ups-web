@@ -1083,6 +1083,7 @@ export function createDefaultSave() {
     camLockYQ8: 0,
     gameCompleted: false,
     maxChapterUnlocked: 0,
+    chapterUnlockFf: 0,
     highestChapter: 0,
     minigamesMask: 0,
     radarActive: false,
