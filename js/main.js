@@ -98,6 +98,8 @@ window.addEventListener("keydown", (e) => {
   }
   audio.unlock();
   if (e.repeat) {
+    // Re-assert held state in case blur/focus cleared heldCodes while key stayed down
+    heldCodes.add(e.code);
     // Allow repeating navigation keys in menus
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Backspace"].includes(e.code)) {
       justPressedCodes.add(e.code);
@@ -514,6 +516,8 @@ const gc = {
     }
 
     clearInputs();
+    runtimeOverlays.minigamePaused = false;
+    runtimeOverlays.minigamePauseYes = false;
     if (world.questArrow) world.questArrow.hidden = true;
     gc.state.gameState = STATE_MINIGAME;
     gc.state.subState = subState;
@@ -526,6 +530,8 @@ const gc = {
   },
 
   finishMinigame(res) {
+    runtimeOverlays.minigamePaused = false;
+    runtimeOverlays.minigamePauseYes = false;
     runtimeOverlays.lastMinigameWon = !!res?.won;
     runtimeOverlays.lastMinigameScore = res?.score | 0;
     if (res?.quickPlay && runtimeOverlays.activeMinigameId >= 0) {
@@ -1029,9 +1035,40 @@ function updateFrame(dtMs) {
 
   const st = gc.state.gameState;
   if (st === STATE_MINIGAME) {
-    if (input.startP) {
-      gc.finishMinigame({ won: false, score: 0, rewardXp: 0, quickPlay: runtimeOverlays.activeMinigameReturnState === 23 });
-      return;
+    // Arcade (subState 21) handles its own Java-faithful Pause/Exit confirm (f.java:2526, 20517-20563).
+    if (gc.state.subState !== 21) {
+      if (runtimeOverlays.minigamePaused) {
+        if (input.startP || input.bP) {
+          runtimeOverlays.minigamePaused = false;
+          audio.play(10, false);
+          return;
+        }
+        if (input.leftP || input.upP) { runtimeOverlays.minigamePauseYes = true; audio.play(10, false); }
+        if (input.rightP || input.downP) { runtimeOverlays.minigamePauseYes = false; audio.play(10, false); }
+        let confirmExit = false;
+        if (input.pointerJustDown) {
+          const px = input.pointerX, py = input.pointerY;
+          if (px >= 96 && px < 188 && py >= 148 && py < 182) { runtimeOverlays.minigamePauseYes = true; confirmExit = true; }
+          else if (px >= 212 && px < 304 && py >= 148 && py < 182) { runtimeOverlays.minigamePauseYes = false; confirmExit = true; }
+        } else if (input.aP) {
+          confirmExit = true;
+        }
+        if (confirmExit) {
+          runtimeOverlays.minigamePaused = false;
+          if (runtimeOverlays.minigamePauseYes) {
+            gc.finishMinigame({ won: false, score: 0, rewardXp: 0, quickPlay: runtimeOverlays.activeMinigameReturnState === 23 });
+          } else {
+            audio.play(10, false);
+          }
+        }
+        return;
+      }
+      if (input.startP) {
+        runtimeOverlays.minigamePaused = true;
+        runtimeOverlays.minigamePauseYes = false;
+        audio.play(10, false);
+        return;
+      }
     }
     if (gc.state.subState === 20 || gc.state.subState === 21 || gc.state.subState === 22 || gc.state.subState === 26) {
       minigamesA.update(gc, dtMs);
@@ -1111,6 +1148,21 @@ function renderFrame() {
       minigamesA.render(ctx, gc);
     } else {
       minigamesB.render(ctx, gc);
+    }
+    if (gc.state.subState !== 21 && runtimeOverlays.minigamePaused) {
+      const ui9 = gc.sprites?.ui9;
+      const f2 = gc.sprites?.font2;
+      const f3 = gc.sprites?.font3 || f2;
+      ui9?.drawFrame?.(ctx, 19, 200, 120, 0, 0, null);
+      f3?.drawString?.(ctx, (packs.getString(74) || "EXIT").toUpperCase(), 200, 53, 0, 3);
+      const qTxt = packs.getString(39) || "Exit Game?";
+      const qLines = f2?.wrapText ? f2.wrapText(qTxt, 175) : [qTxt];
+      const lh = f2?.lineStep ? f2.lineStep() : 12;
+      for (let i = 0; i < qLines.length; i++) {
+        f2?.drawString?.(ctx, qLines[i], 200, 82 + i * lh, 0, 17);
+      }
+      f3?.drawString?.(ctx, (packs.getString(6) || "YES").toUpperCase(), 142, 165, runtimeOverlays.minigamePauseYes ? 1 : 0, 3);
+      f3?.drawString?.(ctx, (packs.getString(7) || "NO").toUpperCase(), 258, 165, !runtimeOverlays.minigamePauseYes ? 1 : 0, 3);
     }
   } else if (st === 15 && gc.state.subState === 27) {
     ui.drawCredits(gc, ctx);
