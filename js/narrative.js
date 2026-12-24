@@ -1815,6 +1815,16 @@ function getAnimLenSafe(spr, anim) {
   return 1;
 }
 
+// Burst a[18] length; 0 when the sprite or anim is missing (f.java h.a() is already done).
+function burstAnimLen(spr, anim) {
+  if (!spr || anim < 0) return 0;
+  let n = 0;
+  if (typeof spr.getAnimFrameCount === "function") n = spr.getAnimFrameCount(anim);
+  else if (spr.anims && spr.anims[anim]) n = spr.anims[anim].count || spr.anims[anim].length || 0;
+  n = n | 0;
+  return n > 0 ? n : 0;
+}
+
 function fontLineH(font, fallback = 11) {
   if (!font) return fallback;
   if (typeof font.getLineHeight === "function") return font.getLineHeight();
@@ -2197,25 +2207,41 @@ export class DialogUi {
     }
 
     if (this.mode === 9) {
-      this.levelUpTimerMs += dtMs;
+      // f.java:8098-8127 case 9: anim 0 done → 1; A/Start/touch → 2; anim 2 done → free roam.
+      const b18 = gc?.sprites?.burst18;
+      const len0 = burstAnimLen(b18, 0);
+      const len1 = burstAnimLen(b18, 1);
+      const len2 = burstAnimLen(b18, 2);
+      const tap = confirm || tapConfirm || !!inp.pointerJustDown;
       this.boxAnimTimer += dtMs;
+      if (this.levelUpPhase === 0 && len0 <= 0) {
+        this.levelUpPhase = 1;
+        this.boxAFrame = 0;
+      }
       if (this.boxAnimTimer >= 66) {
         this.boxAnimTimer %= 66;
-        const b18 = gc?.sprites?.burst18;
         this.boxAFrame++;
-        if (this.levelUpPhase === 0 && this.boxAFrame >= getAnimLenSafe(b18, 0)) {
+        if (this.levelUpPhase === 0 && (len0 <= 0 || this.boxAFrame >= len0)) {
           this.levelUpPhase = 1;
           this.boxAFrame = 0;
-        } else if (this.levelUpPhase === 2 && this.boxAFrame >= getAnimLenSafe(b18, 2)) {
+        } else if (this.levelUpPhase === 1) {
+          if (len1 > 0) this.boxAFrame %= len1;
+        } else if (this.levelUpPhase === 2 && (len2 <= 0 || this.boxAFrame >= len2)) {
           this.mode = 0;
           return false;
-        } else {
-          this.boxAFrame %= getAnimLenSafe(b18, this.levelUpPhase);
         }
       }
-      if (this.levelUpPhase === 1 && this.levelUpTimerMs > 2000 && (confirm || tapConfirm)) {
+      if (this.levelUpPhase === 1 && tap) {
         this.levelUpPhase = 2;
         this.boxAFrame = 0;
+        if (len2 <= 0) {
+          this.mode = 0;
+          return false;
+        }
+      }
+      if (this.levelUpPhase === 2 && len2 <= 0) {
+        this.mode = 0;
+        return false;
       }
       return true;
     }
@@ -2800,7 +2826,7 @@ export class DialogUi {
     );
     fontDraw(font2, ctx, title, 200, 180 + fontLineH(font2, 12), 4, 3);
 
-    if (this.levelUpTimerMs > 2000 && (nowMs & 256) !== 0) {
+    if ((nowMs & 256) !== 0) {
       fontDraw(font3, ctx, (gc?.packs?.getString(38) || "CONTINUE").toUpperCase(), 200, 230, 0, 33);
     }
   }
@@ -3007,11 +3033,12 @@ export class NarrativeEngine {
         }
         if (sub === 9 && gc?.world?.reputation) {
           gc.world.reputation.completeLevelUp();
+          gc?.setSubState?.(0);
         }
         // Dialog uses F=1. Closing it must return to free roam even if the script already ended on the same frame.
         if (sub === 1 || sub === 7 || sub === 8) {
           gc?.setSubState?.(0);
-        } else if (sub !== 0 && sub !== 27 && !this.script.running) {
+        } else if (sub !== 0 && sub !== 9 && sub !== 27 && !this.script.running) {
           gc?.setSubState?.(0);
         }
       }
