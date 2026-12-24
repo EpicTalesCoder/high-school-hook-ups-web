@@ -107,7 +107,7 @@ The only remaining item is audio timbre: the port plays the converted WAV tracks
 - [x] **blocker** — After the chapter 1 intro, free roam stayed in `subState=1`, so the player could not move. Dialog close cleared that state only when the script had already stopped. **Fixed: closing a dialog returns `subState` to 0.**
 - [x] **blocker** — Gate dialog put Lena on the right and drew the portrait over the name plate. Capture puts Lena on the left and Dad on the right, with each portrait bottom on the dialog bar and the HUD still visible. **Fixed.**
 - [x] **high** — Car cutscene drew road arrows. Capture shows cyan `SKIP` (`/7[46]` frame 78) at the bottom-left and the green pause button (frame 67) at the bottom-right. Left softkey `Q` skips. **Fixed.**
-- [x] **blocker** — Chapters hid `BOO!`. Capture shows FIRST DAY, MAKEOVER, BOO!, BE MY VALENTINE. FIRST DAY stays grey on a campus save. The back button is clickable. **Fixed.**
+- [x] **blocker** — Chapters hid `BOO!`. Superseded: the decompiled chapter builder always removes string 167 with `d(167, true)` (`f.java:18636`), so `BOO!` is hidden (see QA side-by-side entry below). The earlier capture-based re-add was reverted per `f.java`.
 - [x] **high** — Menus pre-highlighted row 0. Capture shows only the left color tabs until the first key press. **Fixed for main menu, confirms, chapters, minigames, and pause home.**
 - [x] **medium** — Main menu down arrow sat below the notebook, and the pencil had an extra shadow. **Fixed.**
 - [x] **high** — Free-roam HUD missed the `0%` button, the objective arrow, and the green pause button, and drew a backpack. **Fixed.**
@@ -172,7 +172,7 @@ The only remaining item is audio timbre: the port plays the converted WAV tracks
 ## Audio
 
 - [x] **high** — Answering the boot sound prompt persists options **and** marks a saved game (see Save). Original `aS=1` sets `L` (sound) and goes to title (`f.java:20423-20427`). **Fixed in menus/UI PR.**
-- [ ] **medium** — 17 WAV tracks load, but original `/5` MIDI vs converted WAV means timbre is already a port deviation. Track ids/priority table are present in `js/audio.js`.
+- [x] **medium** — 17 WAV tracks load, but original `/5` MIDI vs converted WAV means timbre is already a port deviation. Track ids/priority table are present in `js/audio.js`. **Accepted: keep the 17 WAV files unchanged (decision by xin).**
 - [x] **low** — Conversation BGM `1` and level-up jingle `7` are requested from dialog/world code; they cannot be heard on the broken level-up/conversation paths. **Rechecked: those paths now open, so the existing WAV requests can play.**
 
 ## Save system

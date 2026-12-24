@@ -417,11 +417,13 @@ export class UiMenus {
     ctx.restore();
 
     if (sc > 0) {
-      drawSpriteFrame(gc.sprites?.touch36, ctx, 70, 200, clipTop - 4, 0, 0);
+      // Up arrow sits 17px above the first visible row (f.java:4958-4971).
+      drawSpriteFrame(gc.sprites?.touch36, ctx, 70, 200, Math.round(startY) - 17, 0, 0);
     }
     if (sc + visible < items.length) {
-      // Capture: scroll-down arrow sits inside the notebook, around y 183..197.
-      drawSpriteFrame(gc.sprites?.touch36, ctx, 72, 200, 190, 0, 0);
+      // Down arrow sits 17px below the last visible row (f.java:4974-4988).
+      const shown = Math.min(visible, items.length - sc);
+      drawSpriteFrame(gc.sprites?.touch36, ctx, 72, 200, Math.round(startY + (shown - 1) * rowStep) + 17, 0, 0);
     }
   }
 
@@ -703,7 +705,8 @@ export class UiMenus {
   }
 
   visibleChapterIds() {
-    return CHAPTERS_MENU_IDS.slice();
+    // Chapter builder always removes string 167 (BOO!) with d(167, true) (f.java:18636, d at f.java:4343-4360).
+    return CHAPTERS_MENU_IDS.filter((id) => id !== 167);
   }
 
   isChapterUnlocked(gc, idx) {
@@ -1336,7 +1339,8 @@ export class UiMenus {
         const itemId = items[idx] ?? -1;
         const y = 66 + i * 21;
         const txt = itemId >= 0 ? safeStr(gc, getItemStrId(itemId), `ITEM ${itemId}`) : "-";
-        drawBitmapText(f1 || f2, ctx, txt, 50, y, idx === this.pauseCursor ? 0 : 2, 20);
+        // Inventory list uses palette 4 for selected and unselected rows (f.java:19342, var4=89128960).
+        drawBitmapText(f1 || f2, ctx, txt, 50, y, 4, 20);
       }
       const selId = items[this.pauseCursor] ?? -1;
       if (selId >= 0) {
@@ -1364,7 +1368,8 @@ export class UiMenus {
         for (let i = 0; i < 6 && start + i < 13; i++) {
           const idx = start + i;
           const got = idx !== own && ((mask >> idx) & 1);
-          drawBitmapText(f2, ctx, got ? safeStr(gc, FRIEND_STR_IDS[idx], "") : safeStr(gc, 1715, "???"), 65, 68 + i * 20, idx === this.pauseCursor ? 0 : 2, 20);
+          // Friends list palettes: locked rows use 2, unlocked rows use 4, selected or not (f.java:19361, var4=89141248; f.java:4690-4695, 4711-4714).
+          drawBitmapText(f2, ctx, got ? safeStr(gc, FRIEND_STR_IDS[idx], "") : safeStr(gc, 1715, "???"), 65, 68 + i * 20, got ? 4 : 2, 20);
         }
       }
     } else if (this.pauseTab === 4) {
@@ -1382,7 +1387,7 @@ export class UiMenus {
         const cardLeft = sel ? 99 : 121;
         drawSpriteFrame(ui9, ctx, found ? 10 : 11, cardLeft + 16, y, 0, 0);
         const page = safeStr(gc, 948, "Diary Page %i").replace("%i", String(idx + 1));
-        drawBitmapText(f2, ctx, page, cardLeft + 28, y, found ? (sel ? 0 : 1) : 2, 4);
+        drawBitmapText(f2, ctx, page, cardLeft + 28, y, found ? (sel ? 0 : 1) : 2, 6);
       }
       if ((mask >> this.pauseCursor) & 1) {
         this.drawWrappedLines(f1 || f2, ctx, safeStr(gc, 933 + this.pauseCursor, ""), 50, 190, 210, 0, 16);
@@ -1447,7 +1452,8 @@ export class UiMenus {
       ctx.fillStyle = "#000000";
       ctx.fillRect(0, 0, W, H);
       gc.world.render(ctx, gc);
-      this.drawHud(gc, ctx);
+      // Confirm init sets right softkey aI=-1 with a(-1, -1, false) (f.java:20396), so no pause button is drawn (f.java:4228).
+      this.drawHud(gc, ctx, false);
     }
     // Confirm notebook is centered at y=120. Question sits 36px above the list center; YES/NO sit 24px below it (f.java:20517-20563).
     const shell = this.drawMenuShell(gc, ctx, 25, 120, safeStr(gc, tId, "CONFIRM"));
@@ -1522,7 +1528,7 @@ export class UiMenus {
     drawBitmapText(gc.sprites?.font3 || gc.sprites?.font2, ctx, safeStr(gc, 1109 + (gc.state.roomQ - 1), `ROOM ${gc.state.roomQ}`).toUpperCase(), 200, 214, 0, 3);
   }
 
-  drawHud(gc, ctx) {
+  drawHud(gc, ctx, showPause = true) {
     const ui9 = gc.sprites?.ui9;
     // Exact f.java:11747, 11887, 12087-12155 HUD reputation bar anchored at (200, 120)
     drawSpriteFrame(ui9, ctx, 96, 200, 120, 0, 0);
@@ -1564,7 +1570,7 @@ export class UiMenus {
     drawSpriteFrame(ui9, ctx, 111, ax + (tens > 0 ? 8 : 4), ay, 0, 0);
     const dialogOpen = (gc.narrative?.dialogUi?.mode ?? 0) === 1;
     // During dialog the pause button moves to the top-right (f.java:844-847).
-    drawSpriteFrame(gc.sprites?.touch36, ctx, 67, 400, dialogOpen ? 43 : 240, 0, 0);
+    if (showPause) drawSpriteFrame(gc.sprites?.touch36, ctx, 67, 400, dialogOpen ? 43 : 240, 0, 0);
   }
 
   drawCredits(gc, ctx) {
