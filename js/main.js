@@ -1182,10 +1182,10 @@ function renderFrame() {
     }
 
     if (runtimeOverlays.chapterBannerMs > 0) {
-      ctx.fillStyle = "rgba(18,12,38,0.82)";
-      ctx.fillRect(60, 88, 280, 56);
-      ctx.strokeStyle = "#ffd152";
-      ctx.strokeRect(60.5, 88.5, 279, 55);
+      // f.java:12435-12449 draws a[9] (ui9 / pack_7[21]) frame 228 with the label,
+      // not an invented fillRect panel.
+      const ui9 = gc.sprites?.ui9;
+      ui9?.drawFrame?.(ctx, 228, 200, 116, 0, 0, null);
       const chTitle = packs.getString(75 + gc.state.chapterP - 11) || `Chapter ${gc.state.chapterP - 10}`;
       gc.sprites?.font3?.drawString?.(ctx, chTitle.toUpperCase(), 200, 116, 0, 3);
     }
