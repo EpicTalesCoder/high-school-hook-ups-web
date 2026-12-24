@@ -684,7 +684,7 @@ export class BalloonMinigame {
         this.camOffsetY = -310;
         this.phase = 2;
         this.phaseTimerMs = 0;
-        this._spawnTarget(true);
+        // No immediate spawn at intro end: original only sets ds/dt timers (f.java:15181-15186)
       }
       return;
     }
@@ -790,8 +790,14 @@ export class BalloonMinigame {
         }
         const tFracQ8 = Math.trunc((p.elapsedMs << 8) / p.totalMs);
         p.curXQ8 = Math.trunc((p.deltaXPx * tFracQ8));
-        p.curYQ8 = Math.trunc((p.deltaYPx * tFracQ8));
+        // Y follows the gravity arc f.a(j.a=500<<8, 300, t) = (300<<8)*t/1000 + q.c(128, g)*t/1000*t/1000 (c.java:4724-4726, f.java:5659-5661)
+        const halfGQ8 = (128 * BALLOON_G_Q8 + 128) >> 8;
+        p.curYQ8 = Math.trunc(((300 << 8) * p.elapsedMs) / 1000)
+          + Math.trunc((Math.trunc((halfGQ8 * p.elapsedMs) / 1000) * p.elapsedMs) / 1000);
         if (p.elapsedMs >= p.totalMs) {
+          // Snap to the end point when flight finishes (c.java:4727-4729)
+          p.curXQ8 = p.deltaXPx << 8;
+          p.curYQ8 = p.deltaYPx << 8;
           p.inFlight = false;
           p.hitFlag = true;
           p.elapsedMs = 0;
@@ -820,6 +826,8 @@ export class BalloonMinigame {
             t.state = 102;
           }
         }
+        // Clear the landed/hit flag after scanning every target slot k[0..19] (f.java:15459-15461)
+        p.hitFlag = false;
       }
 
       if (this.targetsSpawned >= 16 && this.targets.length === 0 && this.projectiles.length === 0) {
@@ -835,7 +843,8 @@ export class BalloonMinigame {
       if (this.resultStep === 0) {
         this.fadeAlpha = Math.min(255, this.fadeAlpha + ((255 * dtMs) >> 10));
         if (this.fadeAlpha >= 255) {
-          this.resultStep = 1;
+          // Original does dB++ twice in case 0, so dB goes 0 -> 2 and the HITS slide-in is skipped (f.java:15473-15479)
+          this.resultStep = 2;
           this.resultSlideX = 320;
         }
       } else if (this.resultStep < 3) {
