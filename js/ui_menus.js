@@ -207,6 +207,14 @@ export class UiMenus {
     this.loadTipText = "";
     this.pendingLoad = null;
     this.alertText = "";
+    // Backpack AnimCursor a[10] (ui9) state, f.java F(): anims 53..60.
+    this.bpAnim = -1;
+    this.bpAnimFrame = 0;
+    this.bpAnimTimerMs = 0;
+    this.bpAnimLoopsLeft = -1;
+    this.bpAnimFinished = false;
+    this.bpAnimGender = -1;
+    this.bpAnimLastNowMs = -1;
   }
 
   ensureBgCache(gc) {
@@ -1522,6 +1530,177 @@ export class UiMenus {
     drawBitmapText(gc.sprites?.font3 || gc.sprites?.font2, ctx, safeStr(gc, 1109 + (gc.state.roomQ - 1), `ROOM ${gc.state.roomQ}`).toUpperCase(), 200, 214, 0, 3);
   }
 
+  // Backpack button + carousel wheel, f.java F() (6373-6678) + h.java
+  // AnimCursor a[10] on a[9]=ui9 at (200,120) (f.java:3080). Unfocused:
+  // gender0 anim57 idle frame140, gender1 anim53 idle frame135; entering
+  // focus plays anim60/56 once then holds anim59/55; leaving focus plays
+  // anim58/54 once then holds anim57/53. Empty backpack (c.b()) instead
+  // blinks frame140<->264 (gender0) / 135<->263 (gender1) every 64ms on
+  // anim57/53, or shows touch36 arrows at frame145/138 offsets on anim59/55.
+  // Focused draws ui9 frame12 at (200,120), wheel items at y=202, touch36
+  // arrows, and a time-blinked touch36 label (80/81) when the pointer hovers
+  // the panel rect (f.c()). Rotating slides the old wheel by c.r (0..85)px
+  // fading the outgoing slot (100*(85-r)/85) and incoming slot (remainder).
+  _bpSetAnim(anim, loops) {
+    if (this.bpAnimFinished || anim !== this.bpAnim) {
+      this.bpAnim = anim;
+      this.bpAnimFrame = 0;
+      this.bpAnimTimerMs = 0;
+      this.bpAnimLoopsLeft = loops;
+      this.bpAnimFinished = false;
+    }
+  }
+
+  _bpAdvance(spr, dtMs) {
+    // h.java b(dt): while timer >= frameDur advance; loopsLeft==0 finishes.
+    if (!spr || this.bpAnimFinished || this.bpAnim < 0 || dtMs <= 0) return;
+    const fc = spr.getAnimFrameCount?.(this.bpAnim) || 0;
+    if (fc <= 0) { this.bpAnimFinished = true; return; }
+    let dur = spr.getAnimFrameDurationMs?.(this.bpAnim, this.bpAnimFrame) || 0;
+    while (dur > 0 && this.bpAnimTimerMs >= dur) {
+      this.bpAnimTimerMs -= dur;
+      if (this.bpAnimFrame < fc - 1) {
+        this.bpAnimFrame++;
+      } else {
+        if (this.bpAnimLoopsLeft === 0) { this.bpAnimFinished = true; return; }
+        if (this.bpAnimLoopsLeft > 0) this.bpAnimLoopsLeft--;
+        this.bpAnimFrame = 0;
+      }
+      dur = spr.getAnimFrameDurationMs?.(this.bpAnim, this.bpAnimFrame) || 0;
+    }
+    this.bpAnimTimerMs += dtMs;
+  }
+
+  drawBackpackHud(gc, ctx, ui9) {
+    const bp = gc.world?.backpack;
+    if (!bp || !ui9) return;
+    const gender = (gc.state?.playerGender | 0) === 1 ? 1 : 0; // c.f
+    if (this.bpAnimGender !== gender) {
+      this.bpAnim = -1;
+      this.bpAnimGender = gender;
+      this._bpSetAnim(gender === 0 ? 57 : 53, -1);
+      this.bpAnimLastNowMs = -1;
+    }
+    const nowMs = Math.floor(gc.state?.nowMs || 0);
+    let dtMs = 0;
+    if (this.bpAnimLastNowMs >= 0) dtMs = Math.max(0, Math.min(1000, nowMs - this.bpAnimLastNowMs));
+    this.bpAnimLastNowMs = nowMs;
+    this._bpAdvance(ui9, dtMs);
+
+    const empty = typeof bp.isEmpty === "function" ? bp.isEmpty() : bp.count() === 0;
+    const frameOx = (fr) => ui9.getFrame?.(fr)?.bx ?? ui9.getFrameBounds?.(fr, 0, null)?.ox ?? 0;
+    const frameOy = (fr) => ui9.getFrame?.(fr)?.by ?? ui9.getFrameBounds?.(fr, 0, null)?.oy ?? 0;
+    const touch36 = gc.sprites?.touch36;
+    if (empty) return; // f.java F(): whole body is inside if (!c.b())
+
+    if (!empty) {
+      if (!bp.focused) {
+        if (gender === 0) {
+          if (this.bpAnim - 57 >= 2) this._bpSetAnim(58, 1);
+          else if (this.bpAnim - 57 === 1 && this.bpAnimFinished) this._bpSetAnim(57, -1);
+        } else {
+          if (this.bpAnim - 53 >= 2) this._bpSetAnim(54, 1);
+          else if (this.bpAnim - 53 === 1 && this.bpAnimFinished) this._bpSetAnim(53, -1);
+        }
+      } else {
+        drawSpriteFrame(ui9, ctx, 12, 200, 120, 0, 0);
+        const inp = gc.input;
+        const px = inp?.pointerX ?? -1, py = inp?.pointerY ?? -1;
+        const panelSize = (() => { try { return ui9.getFrameBounds?.(12, 0, null)?.h || 62; } catch { return 62; } })();
+        const panelX = (400 - panelSize) >> 1, panelY = 240 - panelSize - 20;
+        if (px >= panelX && px <= panelX + panelSize && py >= panelY && py <= panelY + panelSize) {
+          drawSpriteFrame(touch36, ctx, (nowMs & 64) !== 0 ? 81 : 80, 200, 120 + frameOy(12), 0, 0);
+        }
+        const drawItem = (id, x, alpha) => {
+          if (id < 0) return;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+          drawSpriteFrame(id < 100 ? gc.sprites?.itemGlobal7 : gc.sprites?.itemChapter?.(gc.state.chapterP), ctx, id % 100, x, 202, 0, 0);
+          ctx.restore();
+        };
+        const n = bp.count();
+        if (!bp.rotatingLeft && !bp.rotatingRight) {
+          drawItem(bp.wheel[0], 200, 1);
+          if (n > 1) {
+            drawItem(bp.wheel[1], 285, 1);
+            if (n > 2) drawItem(bp.wheel[6], 115, 1);
+            if (n > 3) {
+              drawItem(bp.wheel[2], 370, 1);
+              if (n > 4) drawItem(bp.wheel[5], 30, 1);
+            }
+          }
+          if (n > 1) {
+            drawSpriteFrame(touch36, ctx, 61, 235, 201, 0, 0);
+            drawSpriteFrame(touch36, ctx, 63, 165, 201, 0, 0);
+          }
+        } else {
+          // Exact f.java:6476-6600 slot remap tables (c.h=left, c.i=right).
+          const r = Math.max(0, Math.min(85, bp.wheelTimerMs | 0));
+          const fadeOut = Math.floor((100 * (85 - r)) / 85) / 100;
+          const fadeIn = 1 - fadeOut;
+          const off = bp.rotatingRight ? -r : r;
+          let var6 = 0, var7 = 0, var8 = 0;
+          if (bp.rotatingRight) {
+            if (n >= 5) { var7 = 3; var6 = 5; var8 = 3; }
+            if (n === 2) { var7 = 2; var8 = 0; var6 = 0; }
+            else if (n === 3) { var7 = 2; var6 = 6; var8 = 6; }
+            else if (n === 4) { var7 = 3; var6 = 6; var8 = 6; }
+            else if (n === 5) { var8 = 5; }
+          } else {
+            if (n >= 5) { var6 = 2; var7 = 4; var8 = 4; }
+            if (n === 2) { var6 = 1; var7 = 6; var8 = 1; }
+            else if (n === 3) { var6 = 1; var7 = 5; var8 = 1; }
+            else if (n === 4) { var6 = 2; var7 = 5; var8 = 2; }
+            else if (n === 5) { var8 = 2; }
+            else if (n === 6) { var8 = 3; }
+          }
+          for (let slot = 0; slot < 7; slot++) {
+            if ((slot === 3 && bp.rotatingLeft) || (slot === 4 && bp.rotatingRight)) continue;
+            const baseX = slot <= 3 ? 200 + slot * 85 : 200 - (7 - slot) * 85;
+            if (bp.wheel[slot] > -1 || slot === var7) {
+              if (slot === var7) drawItem(bp.wheel[var8], baseX + off, fadeIn);
+              else drawItem(bp.wheel[slot], baseX + off, slot === var6 ? fadeOut : 1);
+            }
+          }
+          if (bp.rotatingRight) {
+            drawSpriteFrame(touch36, ctx, 62, 235, 201, 0, 0);
+            drawSpriteFrame(touch36, ctx, 63, 165, 201, 0, 0);
+          } else {
+            drawSpriteFrame(touch36, ctx, 61, 235, 201, 0, 0);
+            drawSpriteFrame(touch36, ctx, 64, 165, 201, 0, 0);
+          }
+        }
+        if (gender === 0) {
+          if (this.bpAnim - 57 < 2) this._bpSetAnim(60, 1);
+          else if (this.bpAnim - 57 === 3 && this.bpAnimFinished) this._bpSetAnim(59, -1);
+        } else {
+          if (this.bpAnim - 53 < 2) this._bpSetAnim(56, 1);
+          else if (this.bpAnim - 53 === 3 && this.bpAnimFinished) this._bpSetAnim(55, -1);
+        }
+      }
+    }
+    // f.java:6625-6674 tail (still inside !c.b()): b() is the pointer-over-
+    // button test (f.java:1138-1153, rect of f.a()). Hovering swaps the cursor
+    // for a 64ms blink (anim57/53) or touch36 arrows (anim59/55); while
+    // hovering during a transition anim nothing is drawn in the tail.
+    const inp0 = gc.input;
+    const px0 = inp0?.pointerX ?? -1, py0 = inp0?.pointerY ?? -1;
+    let bw135 = 33, bh135 = 39;
+    try { const bb = ui9.getFrameBounds?.(135, 0, null); if (bb && bb.w > 0 && bb.h > 0) { bw135 = bb.w; bh135 = bb.h; } } catch {}
+    const overButton = px0 >= 0 && px0 <= bw135 + Math.floor(bw135 / 2) + 5 && py0 >= 240 - bh135 && py0 <= 240 - bh135 + bh135 + Math.floor(bh135 / 2);
+    if (overButton) {
+      if (gender === 0) {
+        if (this.bpAnim - 57 === 0) { drawSpriteFrame(ui9, ctx, (nowMs & 64) !== 0 ? 140 : 264, 200, 120, 0, 0); return; }
+        if (this.bpAnim - 57 === 2) { drawSpriteFrame(touch36, ctx, (nowMs & 64) !== 0 ? 84 : 85, 200 + frameOx(145), 120 + frameOy(145), 0, 0); return; }
+      } else {
+        if (this.bpAnim - 53 === 0) { drawSpriteFrame(ui9, ctx, (nowMs & 64) !== 0 ? 135 : 263, 200, 120, 0, 0); return; }
+        if (this.bpAnim - 53 === 2) { drawSpriteFrame(touch36, ctx, (nowMs & 64) !== 0 ? 82 : 83, 200 + frameOx(138), 120 + frameOy(138), 0, 0); return; }
+      }
+      return;
+    }
+    if (this.bpAnim >= 0) drawSpriteAnim(ui9, ctx, this.bpAnim, this.bpAnimFrame, 200, 120, 0, 0);
+  }
+
   drawHud(gc, ctx, showPause = true) {
     const ui9 = gc.sprites?.ui9;
     // Exact f.java:11747, 11887, 12087-12155 HUD reputation bar anchored at (200, 120)
@@ -1562,6 +1741,7 @@ export class UiMenus {
     if (tens > 0) drawSpriteFrame(ui9, ctx, 101 + tens, ax - 6, ay, 0, 0);
     drawSpriteFrame(ui9, ctx, 101 + ones, ax + (tens > 0 ? 2 : 0), ay, 0, 0);
     drawSpriteFrame(ui9, ctx, 111, ax + (tens > 0 ? 8 : 4), ay, 0, 0);
+    this.drawBackpackHud(gc, ctx, ui9);
     const dialogOpen = (gc.narrative?.dialogUi?.mode ?? 0) === 1;
     // During dialog the pause button moves to the top-right (f.java:844-847).
     if (showPause) drawSpriteFrame(gc.sprites?.touch36, ctx, 67, 400, dialogOpen ? 43 : 240, 0, 0);

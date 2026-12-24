@@ -97,7 +97,7 @@
 - Rep HUD badge: `a[9]` frame `96` + HSV gradient bar (`f.o[1]`).
 - Conversation meter (`F=7`): `a[9]` frames `154, 155, 157` (target tick `c.J`), `156` (fill), marker `97`, FX `a[23]`.
 - Quest target arrows: `a[9]` frames `228`, `249` + room label `EN:(1109 + Q - 1)`.
-- Corner menu/backpack button: `a[10]` (`pack_7[22]`) frame `135` at bottom-left, anims `53..60`.
+- Corner menu/backpack button: `a[10]` AnimCursor on `a[9]` (`pack_7[21]`) at `(200, 120)`, anims `53..60` by gender (idle `57`/`53`, exit `58`/`54`, focused-hold `59`/`55`, enter `60`/`56`; pointer-hover blink frames `140`/`264`, `135`/`263` and touch36 arrows at frame `145`/`138` offsets), tap rect `f.a()` from frame `135` size. Focused (`f.r`) carousel: ui9 frame `12` panel, wheel `b[0..6]` at `y=202`, `85*dt>>10` slide with slot remap/fades, touch36 arrows `61..64`.
 - Objective ticker banner: `a[20]` (`pack_7[43]`) at `(200, 217)`.
 - Chapter calendar date banner: `a[9]` anim `66` at `(350, 177)`.
 

@@ -58,6 +58,14 @@ async function state() {
       player: gc?.world?.player
         ? { x: gc.world.player.xQ8 >> 8, y: gc.world.player.yQ8 >> 8 }
         : null,
+      bp: gc?.world?.backpack ? {
+        focused: !!gc.world.backpack.focused,
+        count: gc.world.backpack.count(),
+        selected: gc.world.backpack.selectedItem(),
+        cursor: gc.world.backpack.cursor,
+        rotating: !!(gc.world.backpack.rotatingLeft || gc.world.backpack.rotatingRight),
+        items: Array.from(gc.world.backpack.items).filter((v) => v > -1),
+      } : null,
       mapW: (gc?.tilemap?.width || 0) * 16,
       mapH: (gc?.tilemap?.height || 0) * 16,
     };
@@ -67,6 +75,16 @@ async function state() {
 async function press(key, wait = 160) {
   await page.keyboard.press(key);
   await page.waitForTimeout(wait);
+}
+
+async function waitForState(pred, msg, timeout = 8000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeout) {
+    const s = await state();
+    if (pred(s)) return s;
+    await delay(120);
+  }
+  fail(msg);
 }
 
 try {
@@ -127,6 +145,48 @@ try {
   if (st.player && st.mapW > 0 && (st.player.x < 0 || st.player.y < 0 || st.player.x >= st.mapW || st.player.y >= st.mapH)) {
     fail(`player spawned off-map at ${st.player.x},${st.player.y} map ${st.mapW}x${st.mapH}`);
   }
+
+  // Backpack carousel f.r (c.java:1409-1483): E enters focus, E/Q cycle the
+  // wheel (85*dt>>10 slide), A uses b[0] (item 0 = MAP -> state 21), B exits
+  // focus / closes the map, and canvas taps hit the f.a() button / f.c() panel.
+  await page.evaluate(() => {
+    const bp = window.gc.world.backpack;
+    bp.reset();
+    bp.addItem(0);
+    bp.addItem(4);
+    bp.cursor = 0;
+    bp.rebuildWheel();
+    bp.exitFocus();
+  });
+  let cst = await state();
+  if (!cst.bp || cst.bp.count !== 2 || cst.bp.focused || cst.bp.selected !== 0) {
+    fail(`carousel setup wrong: ${JSON.stringify(cst.bp)}`);
+  }
+  await press("e", 250);
+  cst = await waitForState((x) => x.bp?.focused && x.gameState === 15, "carousel did not enter focus with E (R)");
+  await press("e", 200);
+  cst = await waitForState(
+    (x) => x.bp?.focused && !x.bp.rotating && x.bp.selected === 4,
+    "carousel did not cycle right to the sprint item",
+  );
+  await press("q", 200);
+  cst = await waitForState(
+    (x) => x.bp?.focused && !x.bp.rotating && x.bp.selected === 0,
+    "carousel did not cycle left back to MAP",
+  );
+  await press("Enter", 400);
+  cst = await waitForState((x) => x.gameState === 21, "using MAP item 0 did not open state 21");
+  if (cst.bp?.focused) fail("carousel focus was not cleared after using MAP");
+  await press("x", 300);
+  cst = await waitForState((x) => x.gameState === 15, "B did not close MAP back to state 15");
+  const box = await page.locator("#screen").boundingBox();
+  if (!box) fail("canvas bounding box not found for backpack tap test");
+  await page.mouse.click(box.x + (16 / 400) * box.width, box.y + (220 / 240) * box.height);
+  cst = await waitForState((x) => x.bp?.focused, "canvas tap on backpack button did not enter focus");
+  await page.mouse.click(box.x + (200 / 400) * box.width, box.y + (189 / 240) * box.height);
+  cst = await waitForState((x) => x.gameState === 21, "tapping carousel panel did not open MAP");
+  await press("x", 300);
+  cst = await waitForState((x) => x.gameState === 15, "B did not close MAP after panel tap");
 
   // Launch each minigame from the live controller and confirm it stays up without console errors.
   for (let mg = 0; mg < 7; mg++) {

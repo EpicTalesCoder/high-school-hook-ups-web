@@ -853,6 +853,10 @@ export class BackpackState {
     this.wheelTimerMs = 0;
     this.rotatingLeft = false;
     this.rotatingRight = false;
+    // f.r carousel focus (c.java:1409-1427,1481-1483). Entered by tapping the
+    // backpack button (f.a(), f.java:1122-1136) or, as the web keyboard overlay,
+    // with L/R; while unfocused L/R does not cycle the selection.
+    this.focused = false;
   }
 
   addItem(itemId) {
@@ -923,14 +927,46 @@ export class BackpackState {
     }
   }
 
+  // Enter carousel focus (f.r = true, c.java:1481-1483): wheel slots b[] are
+  // rebuilt from the current cursor (I()). Empty backpack cannot focus (!c.b()).
+  enterFocus() {
+    if (this.isEmpty()) return false;
+    this.rebuildWheel();
+    this.rotatingLeft = false;
+    this.rotatingRight = false;
+    this.wheelTimerMs = 0;
+    this.focused = true;
+    return true;
+  }
+
+  exitFocus() {
+    this.focused = false;
+    this.rotatingLeft = false;
+    this.rotatingRight = false;
+    this.wheelTimerMs = 0;
+  }
+
+  // Selected item while focused (c.b[0]); -1 while rotating or empty.
+  selectedItem() {
+    if (this.rotatingLeft || this.rotatingRight) return -1;
+    return this.wheel[0];
+  }
+
   cycle(delta) {
     const n = this.count();
-    if (n < 2) return;
+    if (!this.focused || n < 2 || this.rotatingLeft || this.rotatingRight) return;
+    // c.java:1420-1427: cursor moves immediately; I() rebuild is deferred to
+    // p() (tickWheel) and the HUD slides the old wheel by c.r pixels meanwhile.
     this.cursor = (this.cursor + delta + n) % n;
-    this.rebuildWheel();
+    this.wheelTimerMs = 0;
+    if (delta < 0) this.rotatingLeft = true;
+    else this.rotatingRight = true;
   }
 
   tickWheel(dtMs) {
+    // c.java:2666-2673 p(): r += 85*dt>>10; r > 85 -> r=0, I(), h=i=false.
+    // wheelTimerMs therefore counts Java c.r units (0..85), not milliseconds.
+    if (!this.rotatingLeft && !this.rotatingRight) return;
     this.wheelTimerMs += floorDivPow2(85 * dtMs, 10);
     if (this.wheelTimerMs > 85) {
       this.wheelTimerMs = 0;
@@ -1607,6 +1643,7 @@ export class WorldEngine {
     this.tapActive = false;
     this.pathfinder.clear();
     this.particles.clear();
+    this.backpack.exitFocus();
     this.camera.reset();
     this._scriptDoorCache = [];
   }
@@ -2352,6 +2389,41 @@ export class WorldEngine {
     if (heldShift) this.sprintToggle = true;
     else if (!this._manualSprintItem && this.sprintToggle && mask === 0) this.sprintToggle = false;
 
+    // Backpack carousel focus f.r (c.java:1409-1483, f.java:1122-1136). The
+    // original enters it by tapping the ui9 frame-135 button at bottom-left
+    // (f.a()); L/R (web overlay Q/E) is the keyboard equivalent. While focused
+    // the player stands still: Left/L cycles -1, Right/R cycles +1 (only when
+    // count >= 2 and not rotating), A uses wheel[0] b[0] (or tapping the ui9
+    // frame-12 panel, f.c()), and B/Up/Down (or re-tapping the button) exits.
+    const bp = this.backpack;
+    if (inp.pointerJustDown && this._backpackButtonHit(gc, inp.pointerX, inp.pointerY)) {
+      if (bp.focused) bp.exitFocus();
+      else bp.enterFocus();
+      this.tapActive = false;
+      this.inputDirMask = 0;
+      return;
+    }
+    if (bp.focused) {
+      this.inputDirMask = 0;
+      if (!bp.rotatingLeft && !bp.rotatingRight) {
+        if (inp.lP || inp.leftP) bp.cycle(-1);
+        else if (inp.rP || inp.rightP) bp.cycle(1);
+        else if (inp.aP || (inp.pointerJustDown && this._carouselPanelHit(gc, inp.pointerX, inp.pointerY))) {
+          const sel = bp.selectedItem();
+          if (sel >= -1 && !(sel === -1 && bp.count() > 0)) this.useBackpackItem(sel, gc);
+        } else if (inp.bP || inp.upP || inp.downP) {
+          bp.exitFocus();
+        }
+      }
+      return;
+    }
+    if (inp.lP || inp.rP) {
+      bp.enterFocus();
+      this.tapActive = false;
+      this.inputDirMask = 0;
+      return;
+    }
+
     // Pointer click-to-walk via 27x17 A* pathfinder (e.java)
     if (inp.pointerJustDown && this.player && inp.pointerX >= 0 && inp.pointerY >= 0) {
       // Skip HUD corner areas
@@ -2411,10 +2483,6 @@ export class WorldEngine {
       this.inputDirMask = 0;
     }
 
-    // L/R quick-cycle backpack carousel
-    if (inp.lP) this.backpack.cycle(-1);
-    if (inp.rP) this.backpack.cycle(1);
-
     // Interact on A/Enter/Space
     if (inp.aP) {
       this.tapActive = false;
@@ -2423,6 +2491,33 @@ export class WorldEngine {
 
     // Keep dt referenced cleanly
     void dt;
+  }
+
+  // f.a() (f.java:1122-1136): backpack button hit rect [0, 240-h, w + w/2 + 5,
+  // h + h/2] where w/h are ui9 frame 135 (33x39, b[135] in ui9) size. The
+  // AnimCursor a[10] sprite is a[9] (ui9), so the tap target is ui9-based.
+  _backpackButtonHit(gc, x, y) {
+    const spr = gc?.sprites?.ui9;
+    let w = 33, h = 39;
+    try {
+      const b = spr?.getFrameBounds?.(135, 0, null);
+      if (b && b.w > 0 && b.h > 0) { w = b.w; h = b.h; }
+    } catch {}
+    return x >= 0 && x <= w + (w >> 1) + 5 && y >= 240 - h && y <= 240 - h + (h + (h >> 1));
+  }
+
+  // f.c() (f.java:1155-1167): ui9 frame-12 carousel panel hit rect
+  // [400-var0, 240-var0-20, var0, var0] >> 1 for x, var0 = ui9.d(12) (62px).
+  _carouselPanelHit(gc, x, y) {
+    const spr = gc?.sprites?.ui9;
+    let s = 62;
+    try {
+      const b = spr?.getFrameBounds?.(12, 0, null);
+      if (b && b.h > 0) s = b.h;
+    } catch {}
+    const x0 = (400 - s) >> 1;
+    const y0 = 240 - s - 20;
+    return x >= x0 && x <= x0 + s && y >= y0 && y <= y0 + s;
   }
 
   _findClickedInteractable(sx, sy) {
@@ -3290,6 +3385,7 @@ export class WorldEngine {
       }
     }
     if (itemId === 0 && !(this.chapterP === 16 && this.roomQ === 6)) {
+      this.backpack.exitFocus();
       gc?.transitionTo?.(21); // MapOverlay
       return;
     }
@@ -3310,12 +3406,14 @@ export class WorldEngine {
       this._manualSprintItem = !this._manualSprintItem;
       this.sprintToggle = this._manualSprintItem;
       this.disguiseToggle = false;
+      this.backpack.exitFocus(); // c.java:4064 f.r = false
       this.setPlayerState(0, 0);
       return;
     }
     if (itemId === 5) {
       this.disguiseToggle = !this.disguiseToggle;
       this.sprintToggle = false;
+      this.backpack.exitFocus(); // c.java:4071 f.r = false
       this.setPlayerState(0, 0);
       return;
     }
