@@ -731,7 +731,7 @@ function installNarrativeHosts() {
     isActiveSpeakerNpc: () => dui.speakerSide === 0 && dui.speakerId >= 0,
     startDialog: (strId, speakerId, anim = 0, genderFlag = 0) => {
       const ent = world.findById(speakerId);
-      const isPl = speakerId === -2 || (world.player && speakerId === world.player.id) || genderFlag === 1;
+      const isPl = speakerId === -2 || (world.player && speakerId === world.player.id);
       const rawIdx = isPl ? (gc.state.playerGender === 0 ? 7 : 0) : (ent?.portraitIdx >= 0 ? ent.portraitIdx : (ent?.c?.[4] >= 0 ? ent.c[4] : speakerId));
       const pIdx = rawIdx >= 0 && rawIdx < 14 ? rawIdx : -1;
       narrative.openDialog(strId, pIdx, anim, isPl ? 1 : genderFlag, gc);
@@ -858,14 +858,15 @@ function installNarrativeHosts() {
       const e = world.findById(id);
       if (e) world.collectEntity(e, gc);
     },
-    roomWarp: (p, q, r, x, y, dir) => {
+    // op 128 args are (q, x, y, p, m, m2) (f.java:16403-16404, 16986-17000; c.java:5045)
+    roomWarp: (q, x, y, p, m, m2) => {
       const np = p > 0 ? p : gc.state.chapterP;
       const nq = q > 0 ? q : gc.state.roomQ;
       const chapterChange = np !== gc.state.chapterP;
       ui.pendingLoad = {
         chapterP: np,
         roomQ: nq,
-        opts: { variantR: r >= 0 ? r : undefined, spawnX: x, spawnY: y, dir },
+        opts: { spawnX: x, spawnY: y },
       };
       gc.transitionTo(4, {
         loadMode: chapterChange ? 1 : 2,
@@ -1117,7 +1118,7 @@ function renderFrame() {
     ctx.fillStyle = "#000000";
     ctx.fillRect(0, 0, W, H);
     world.render(ctx, gc);
-    if (!narrative.isCutsceneActive()) {
+    if (!narrative.isCutsceneActive() && !narrative.isConversationActive?.()) {
       ui.drawHud(gc, ctx);
     }
     narrative.draw(ctx, gc);

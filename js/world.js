@@ -3258,7 +3258,13 @@ export class WorldEngine {
       if (armed === 1 && inside) {
         if (t.type === 56) {
           const dstQ = t.c[3] === -1 ? this.roomQ : t.c[3];
-          gc?.loadChapterRoom?.(this.chapterP, dstQ, { spawnX: t.c[4], spawnY: t.c[5] });
+          // Same-room door: f.b(Q, x, y, -1, 0, 0) with Q == var0 only teleports (f.java:17059-17062, 9316-9338; c.java:5045, 5057)
+          if (dstQ === this.roomQ) {
+            this.teleportEntity(this.player.id, t.c[4], t.c[5]);
+            t.c[9] = 0;
+          } else {
+            gc?.loadChapterRoom?.(this.chapterP, dstQ, { spawnX: t.c[4], spawnY: t.c[5] });
+          }
           this.hitWall = true;
           return;
         }
