@@ -1771,10 +1771,13 @@ export class WorldEngine {
       }
     }
 
-    // Ensure system camera entity (p=13), quest arrow (p=18, hidden until active quest)
+    // Ensure system camera entity (p=13), overlay marker (p=10), quest arrow (p=18).
+    // f.java:3030-3044 injects p=10 at (0,0) id -100 so campus/garden overlay
+    // y-sorts with props; room packs do not contain a type 10 record.
     this.cameraEnt = this.spawnEntity(1, [13, -199, 802, 274], gc);
     this.cameraEnt.depthW = 0;
     this.camera.setTarget(-2);
+    this.spawnEntity(1, [10, -100, 0, 0, 0], gc);
     this.questArrow = this.spawnEntity(2, [18, -100, 0, 0, 0, -1, 0, 0], gc);
     if (this.questArrow) {
       this.questArrow.hidden = true;
@@ -1934,12 +1937,6 @@ export class WorldEngine {
         } else if (this.gender === 1 && at(11) !== -1) {
           e.c[1] = at(11); e.c[2] = at(12); e.c[3] = at(13); e.c[0] = at(10); e.c[4] = at(25);
           e.spriteIdx = at(9);
-        } else if (at(6) !== -1) {
-          e.c[1] = at(6); e.c[2] = at(7); e.c[3] = at(8); e.c[0] = at(5); e.c[4] = at(24);
-          e.spriteIdx = at(4);
-        } else if (at(11) !== -1) {
-          e.c[1] = at(11); e.c[2] = at(12); e.c[3] = at(13); e.c[0] = at(10); e.c[4] = at(25);
-          e.spriteIdx = at(9);
         }
         e.c[24] = at(22); e.c[5] = at(19); e.c[6] = at(14); e.c[7] = at(15); e.c[8] = at(16);
         e.c[15] = at(17); e.c[17] = at(18);
@@ -1953,6 +1950,8 @@ export class WorldEngine {
         e.c[21] = at(20);
         e.c[22] = at(21);
         e.c[25] = at(23) - 1;
+        // f.java:2909: c[1] = c.c(s, c[1]) so extras share Ben's body with their own MM slot.
+        e.c[1] = remapCharOutfit(e.spriteIdx, e.c[1]);
         if (e.c[25] >= 0) {
           if (isFound(4, e.c[25])) e.hidden = true;
           else e.c[17] = 1;
@@ -1995,6 +1994,8 @@ export class WorldEngine {
         }
         e.portraitIdx = e.c[2];
         e.bodyAnim = 1;
+        // f.java:2920: player outfit id -> mapping slot (same table as NPCs).
+        e.c[1] = remapCharOutfit(e.spriteIdx, e.c[1]);
         break;
       case 16:
         if (at(13) === 1) return null;
@@ -3672,7 +3673,7 @@ export class WorldEngine {
         case 4: { // NPC with exact *_MM outfit + palette + shadow + quest icon
           const spr = this.charSprites[e.spriteIdx];
           if (spr) {
-            const mm = e.c[1];
+            const mm = remapCharOutfit(e.spriteIdx, e.c[1]);
             const pal = charPaletteForOutfit(e.spriteIdx, mm);
             paintActorOccluded(
               ctx, occluderRects, pass2, spr, e.bodyAnim, e.bodyFrame, sx, sy, pal, mm, 15, false,
@@ -3686,7 +3687,7 @@ export class WorldEngine {
         }
         case 15: { // Player avatar with exact *_MM outfit + sprint/disguise remap + palette
           let arch = e.spriteIdx;
-          let mm = e.c[1];
+          let mm = remapCharOutfit(arch, e.c[1]);
           if (this.sprintToggle) {
             const start = this.gender === 0 ? 5 : 0;
             for (let k = start; k < start + 5; k++) {
