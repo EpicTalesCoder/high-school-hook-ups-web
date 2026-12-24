@@ -2745,6 +2745,10 @@ export class NarrativeEngine {
     return this.script.activeCineCount > 0;
   }
 
+  isConversationActive() {
+    return this.dialog.mode === 7;
+  }
+
   closeDialog() {
     this.dialog.close();
   }
