@@ -1631,11 +1631,8 @@ export class WorldEngine {
           const args = [op, id, x, y];
           for (let i = 0; i < nParams; i++) args.push(r.readI16());
           if (op === 15) {
-            if (sectionQ === this.roomQ && !this.player) {
-              const pEnt = this.spawnEntity(1, args, gc);
-              this.player = pEnt;
-              this.actorList[0] = pEnt;
-            } else if (sectionQ === defaultQ && !fallbackPlayerArgs) {
+            // f.java:3924-3926: player = first op 15 in the chapter default room section (fy == fx), never a sub-section's op 15
+            if (sectionQ === defaultQ && !fallbackPlayerArgs) {
               fallbackPlayerArgs = args;
             }
           } else if (sectionQ === this.roomQ || sectionQ === 10) {
@@ -3523,8 +3520,9 @@ export class WorldEngine {
     // Entities bucket 0 (bg effects/rain)
     this._renderBucket(ctx, gc, 0);
 
-    // Layer 1 props with depth <= 100 sit under the campus overlay.
-    // The school-gate sign uses depth 200 (c[6]=1), so it draws after the brick pillars (c.java:5378-5380, c.java:2159-2163).
+    // Only p=16 props with c[6]==0 are drawn before the overlay (c.java:665-677, 2117-2123);
+    // every other bucket-1 entity (player, NPCs, p=17, p=6, p=2, p=16 with c[6]==1) draws after it (c.java:681-690, 2029).
+    // depthW > 100 forces c[6]=1 on p=16 (c.java:5378-5380), so the school gate still draws above the overlay.
     this._renderBucket(ctx, gc, 1, false);
 
     // Overlay Tilemap (Q=5 Campus / Q=9 Garden canopies/roofs overlap characters!)
@@ -3554,7 +3552,10 @@ export class WorldEngine {
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       if (e.hidden || e.type === -1 || !this._isOnScreen(e)) continue;
-      if (foregroundOnly !== null && ((e.depthW | 0) > 100) !== foregroundOnly) continue;
+      if (foregroundOnly !== null) {
+        const underOverlay = e.type === 16 && !!e.c && e.c[6] === 0;
+        if (underOverlay === foregroundOnly) continue;
+      }
       const sx = Math.round(e.screenX);
       const sy = Math.round(e.screenY);
 

@@ -407,7 +407,8 @@ const gc = {
       world.backpack.addItem(0);
     }
 
-    world.loadRoom(gc, chapterP, roomQ, opts);
+    // loadRoom returns { actorIds, trigEntityIds } (f.java:3983-4003, 4060-4083); they are not stored on world
+    const loadMeta = world.loadRoom(gc, chapterP, roomQ, opts);
     const resolvedQ = world.roomQ;
     gc.state.roomQ = resolvedQ;
 
@@ -425,8 +426,8 @@ const gc = {
       chapCineBytes,
       chapterP,
       resolvedQ,
-      world.actorIds,
-      world.trigEntityIds
+      loadMeta?.actorIds || [],
+      loadMeta?.trigEntityIds || []
     );
     narrative.script?.resolveQuestDoors();
 
