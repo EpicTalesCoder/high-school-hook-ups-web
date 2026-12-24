@@ -17,7 +17,7 @@ import {
   remapCharOutfit,
 } from "./world.js";
 import { NarrativeEngine } from "./narrative.js";
-import { UiMenus } from "./ui_menus.js";
+import { UiMenus, PAUSE_MENU_IDS } from "./ui_menus.js";
 import { MinigamesA } from "./minigames_a.js";
 import { MinigamesB } from "./minigames_b.js";
 
@@ -517,7 +517,7 @@ const gc = {
 
     clearInputs();
     runtimeOverlays.minigamePaused = false;
-    runtimeOverlays.minigamePauseYes = false;
+    runtimeOverlays.minigamePauseCursor = 0;
     if (world.questArrow) world.questArrow.hidden = true;
     gc.state.gameState = STATE_MINIGAME;
     gc.state.subState = subState;
@@ -531,7 +531,7 @@ const gc = {
 
   finishMinigame(res) {
     runtimeOverlays.minigamePaused = false;
-    runtimeOverlays.minigamePauseYes = false;
+    runtimeOverlays.minigamePauseCursor = 0;
     runtimeOverlays.lastMinigameWon = !!res?.won;
     runtimeOverlays.lastMinigameScore = res?.score | 0;
     if (res?.quickPlay && runtimeOverlays.activeMinigameId >= 0) {
@@ -1035,27 +1035,35 @@ function updateFrame(dtMs) {
 
   const st = gc.state.gameState;
   if (st === STATE_MINIGAME) {
-    // Arcade (subState 21) handles its own Java-faithful Pause/Exit confirm (f.java:2526, 20517-20563).
+    // Arcade (subState 21) draws i==12 itself. Other minigames use this overlay (f.java:19289-19306).
     if (gc.state.subState !== 21) {
       if (runtimeOverlays.minigamePaused) {
+        const n = PAUSE_MENU_IDS.length;
+        const row = 33;
+        const startY = 125 - (n - 1) * (row >> 1);
+        const cur = runtimeOverlays.minigamePauseCursor | 0;
         if (input.startP || input.bP) {
           runtimeOverlays.minigamePaused = false;
           audio.play(10, false);
           return;
         }
-        if (input.leftP || input.upP) { runtimeOverlays.minigamePauseYes = true; audio.play(10, false); }
-        if (input.rightP || input.downP) { runtimeOverlays.minigamePauseYes = false; audio.play(10, false); }
-        let confirmExit = false;
+        if (input.upP) { runtimeOverlays.minigamePauseCursor = (cur + n - 1) % n; audio.play(10, false); }
+        if (input.downP) { runtimeOverlays.minigamePauseCursor = (cur + 1) % n; audio.play(10, false); }
+        let confirm = false;
         if (input.pointerJustDown) {
-          const px = input.pointerX, py = input.pointerY;
-          if (px >= 96 && px < 188 && py >= 148 && py < 182) { runtimeOverlays.minigamePauseYes = true; confirmExit = true; }
-          else if (px >= 212 && px < 304 && py >= 148 && py < 182) { runtimeOverlays.minigamePauseYes = false; confirmExit = true; }
+          for (let i = 0; i < n; i++) {
+            if (hitRect(input.pointerX, input.pointerY, 86, startY + i * row - 16, 228, row)) {
+              runtimeOverlays.minigamePauseCursor = i;
+              confirm = true;
+              break;
+            }
+          }
         } else if (input.aP) {
-          confirmExit = true;
+          confirm = true;
         }
-        if (confirmExit) {
+        if (confirm) {
           runtimeOverlays.minigamePaused = false;
-          if (runtimeOverlays.minigamePauseYes) {
+          if (PAUSE_MENU_IDS[runtimeOverlays.minigamePauseCursor | 0] === 74) {
             gc.finishMinigame({ won: false, score: 0, rewardXp: 0, quickPlay: runtimeOverlays.activeMinigameReturnState === 23 });
           } else {
             audio.play(10, false);
@@ -1065,7 +1073,7 @@ function updateFrame(dtMs) {
       }
       if (input.startP) {
         runtimeOverlays.minigamePaused = true;
-        runtimeOverlays.minigamePauseYes = false;
+        runtimeOverlays.minigamePauseCursor = 0;
         audio.play(10, false);
         return;
       }
@@ -1150,19 +1158,25 @@ function renderFrame() {
       minigamesB.render(ctx, gc);
     }
     if (gc.state.subState !== 21 && runtimeOverlays.minigamePaused) {
+      // f.java:19289-19306 i==12: black fill + a[9] frame 215+(bj<<1). Frame 19 is o==5 only.
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, W, H);
       const ui9 = gc.sprites?.ui9;
+      const ui11 = gc.sprites?.ui11;
       const f2 = gc.sprites?.font2;
-      const f3 = gc.sprites?.font3 || f2;
-      ui9?.drawFrame?.(ctx, 19, 200, 120, 0, 0, null);
-      f3?.drawString?.(ctx, (packs.getString(74) || "EXIT").toUpperCase(), 200, 53, 0, 3);
-      const qTxt = packs.getString(39) || "Exit Game?";
-      const qLines = f2?.wrapText ? f2.wrapText(qTxt, 175) : [qTxt];
-      const lh = f2?.lineStep ? f2.lineStep() : 12;
-      for (let i = 0; i < qLines.length; i++) {
-        f2?.drawString?.(ctx, qLines[i], 200, 82 + i * lh, 0, 17);
+      const bj = 0;
+      ui9?.drawFrame?.(ctx, 215 + (bj << 1), 200, 120, 0, 0, null);
+      const n = PAUSE_MENU_IDS.length;
+      const row = 33;
+      let y = 125 - (n - 1) * (row >> 1);
+      const cur = runtimeOverlays.minigamePauseCursor | 0;
+      for (let i = 0; i < n; i++) {
+        ui11?.drawFrame?.(ctx, 8, 200, y, 0, 0, null);
+        if (i === cur) ui11?.drawFrame?.(ctx, 9, 200, y, 0, 0, null);
+        const label = (packs.getString(PAUSE_MENU_IDS[i]) || `M ${PAUSE_MENU_IDS[i]}`).toUpperCase();
+        f2?.drawString?.(ctx, label, 200, y, 6, 3);
+        y += row;
       }
-      f3?.drawString?.(ctx, (packs.getString(6) || "YES").toUpperCase(), 142, 165, runtimeOverlays.minigamePauseYes ? 1 : 0, 3);
-      f3?.drawString?.(ctx, (packs.getString(7) || "NO").toUpperCase(), 258, 165, !runtimeOverlays.minigamePauseYes ? 1 : 0, 3);
     }
   } else if (st === 15 && gc.state.subState === 27) {
     ui.drawCredits(gc, ctx);
