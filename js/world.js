@@ -3771,5 +3771,38 @@ export class WorldEngine {
       }
     }
 
+    // Java f.java:11595-11639 draws interaction prompts from pack_7[46]
+    // (touch36), not ui9 frame 228. Keep them in the final foreground pass
+    // so the prompt cannot be hidden by a canopy/roof overlay.
+    if (b === 1 && foregroundOnly === true && gc?.state?.subState === 0) {
+      let target = null;
+      for (let slot = INTERACT_SLOT_CAP - 1; slot >= 0; slot--) {
+        const candidate = this.interactSlots[slot];
+        if (candidate && !candidate.hidden && [4, 16, 17, 26].includes(candidate.type)) {
+          target = candidate;
+          break;
+        }
+      }
+      const touch36 = gc?.sprites?.touch36;
+      if (target && touch36) {
+        const sx = Math.round(target.screenX);
+        const sy = Math.round(target.screenY);
+        const spr = target.type === 4 ? this.charSprites[target.spriteIdx] : this.propSprites[target.spriteIdx];
+        let box = null;
+        if (target.type === 4 || target.type === 17) {
+          box = animFrameScreenBox(spr, target.bodyAnim, target.bodyFrame, sx, sy, target.type === 4 ? target.c[1] : -1);
+        } else if (target.type === 16) {
+          box = frameScreenBox(spr, target.c[0], sx, sy - target.c[4], -1);
+        } else if (target.type === 26) {
+          const frame = typeof spr?.getAnimFrame === "function" ? spr.getAnimFrame(target.bodyAnim, target.bodyFrame)?.frameIdx : target.c[0];
+          box = frameScreenBox(spr, frame ?? target.c[0], sx, sy - target.c[5], -1);
+        }
+        if (box) {
+          const blink = ((gc.state.nowMs || 0) & 256) !== 0;
+          drawSpriteFrame(ctx, touch36, blink ? 35 : 36, sx, box[1], 0, 0);
+          drawSpriteFrame(ctx, touch36, blink ? 33 : 34, sx, box[3], 0, 0);
+        }
+      }
+    }
   }
 }
