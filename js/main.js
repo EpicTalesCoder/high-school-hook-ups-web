@@ -431,21 +431,25 @@ const gc = {
     );
     narrative.script?.resolveQuestDoors();
 
-    // Exact spawn resolution + f.fd entry script trigger
+    // Exact spawn resolution + f.fd entry script trigger (f.java:1943-1945, 3819-3824, 17050-17058)
     const pl = world.player;
-    if (pl && opts.spawnX > 0 && opts.spawnY > 0) {
+    const hasDoorSpawn = !!(pl && opts.spawnX > 0 && opts.spawnY > 0);
+    if (hasDoorSpawn) {
       pl.xQ8 = opts.spawnX << 8;
       pl.yQ8 = opts.spawnY << 8;
       pl.prevXQ8 = pl.xQ8;
       pl.prevYQ8 = pl.yQ8;
       if (opts.dir >= 0) pl.dir = opts.dir;
-    } else if (!opts.skipEntryController && world.spawnWarpId >= 0) {
-      const warpEnt = world.findById(world.spawnWarpId) || world.findById(10000 + world.spawnWarpId);
-      if (pl && warpEnt && warpEnt.type !== 3 && warpEnt.type !== 5 && warpEnt.xQ8 > 0 && warpEnt.yQ8 > 0) {
-        pl.xQ8 = warpEnt.xQ8;
-        pl.yQ8 = warpEnt.yQ8;
-        pl.prevXQ8 = pl.xQ8;
-        pl.prevYQ8 = pl.yQ8;
+    }
+    if (!opts.skipEntryController && world.spawnWarpId >= 0) {
+      if (!hasDoorSpawn) {
+        const warpEnt = world.findById(world.spawnWarpId) || world.findById(10000 + world.spawnWarpId);
+        if (pl && warpEnt && warpEnt.type !== 3 && warpEnt.type !== 5 && warpEnt.xQ8 > 0 && warpEnt.yQ8 > 0) {
+          pl.xQ8 = warpEnt.xQ8;
+          pl.yQ8 = warpEnt.yQ8;
+          pl.prevXQ8 = pl.xQ8;
+          pl.prevYQ8 = pl.yQ8;
+        }
       }
       narrative.script?.dispatchAction(116, world.spawnWarpId);
       narrative.update(gc, 0);
