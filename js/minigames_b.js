@@ -601,8 +601,9 @@ export class BalloonMinigame {
     this.hits = 0;
     this.totalThrows = 0;
     this.targetsSpawned = 0;
-    this.leftSpawnMs = 600;
-    this.rightSpawnMs = 1000;
+    // f.java:15184-15185: q.a(750*(dr+1), 1350*(dr+1)), dr = 0 at start
+    this.leftSpawnMs = this.rng.nextRange(750, 1350);
+    this.rightSpawnMs = this.rng.nextRange(750, 1350);
     this.targets = [];
     this.projectiles = [];
     this.resultStep = 0;
@@ -691,15 +692,16 @@ export class BalloonMinigame {
     if (this.phase === 2) {
       this.leftSpawnMs -= dtMs;
       this.rightSpawnMs -= dtMs;
-      if (this.targets.length < 4 && this.targetsSpawned < 16 && (this.leftSpawnMs <= 0 || this.rightSpawnMs <= 0)) {
+      // Pool of 20 actors k[20], no cap of 4 concurrent walkers (f.java:15124, 15214-15238)
+      if (this.targets.length < 20 && this.targetsSpawned < 16 && (this.leftSpawnMs <= 0 || this.rightSpawnMs <= 0)) {
         const left = this.leftSpawnMs <= 0;
         this._spawnTarget(left);
-        if (left) this.leftSpawnMs = this.rng.nextRange(750, 1350);
-        else this.rightSpawnMs = this.rng.nextRange(750, 1350);
-      } else if (this.leftSpawnMs <= 0) {
-        this.leftSpawnMs = 950;
+      }
+      // Spawn timers scale with active walkers + 1 (f.java:15249-15253)
+      if (this.leftSpawnMs <= 0) {
+        this.leftSpawnMs = this.rng.nextRange(750 * (this.targets.length + 1), 1350 * (this.targets.length + 1));
       } else if (this.rightSpawnMs <= 0) {
-        this.rightSpawnMs = 950;
+        this.rightSpawnMs = this.rng.nextRange(750 * (this.targets.length + 1), 1350 * (this.targets.length + 1));
       }
 
       if (this.settledLane !== this.targetLane) {
@@ -763,11 +765,12 @@ export class BalloonMinigame {
         const t = this.targets[i];
         if (t.state === 103) {
           t.hitTimerMs -= dtMs;
-          if (t.hitTimerMs <= 0) this.targets.splice(i, 1);
+          // After the hit anim the pedestrian flees (state 102) instead of vanishing (f.java:15407-15409)
+          if (t.hitTimerMs <= 0) t.state = 102;
           continue;
         }
         const spd = t.state === 102 ? 150 : 75;
-        const stepQ8 = (spd * dtMs) >> 2; // px per 1024ms in Q8 -> *256/1024 = /4
+        const stepQ8 = ((spd * dtMs) >> 10) << 8; // c.java:4273-4275: (spd * dt >> 10) << 8
         if (t.lane === 0) {
           t.xQ8 += stepQ8;
           if (qRound(t.xQ8) >= t.destXPx) this.targets.splice(i, 1);
@@ -799,7 +802,9 @@ export class BalloonMinigame {
         for (const t of this.targets) {
           if (t.state !== 101) continue;
           const tx = qRound(t.xQ8), ty = qRound(t.yQ8);
-          if (Math.abs(bx - tx) <= 23 && by >= ty - 48 && by <= ty + 14) {
+          // Lane guard + hit only while in flight (f.java:15426-15427, 15436)
+          const laneOk = !((tx < t.destXPx && p.lane === 1) || (tx > t.destXPx && p.lane === 0));
+          if (laneOk && p.inFlight && Math.abs(bx - tx) <= 23 && by >= ty - 48 && by <= ty + 14) {
             this.hits++;
             t.state = 103;
             t.hitTimerMs = 450;
@@ -810,7 +815,8 @@ export class BalloonMinigame {
             gc.audio?.play(11, false);
             break;
           }
-          if (!p.inFlight && Math.abs(bx - tx) < 42 && t.lane === p.lane) {
+          // Near-miss: lane guard OR 1/4 random (f.java:15450-15453); edge gap kept approx (sprite bbox deferred)
+          if (!p.inFlight && p.hitFlag && Math.abs(bx - tx) < 42 && (laneOk || this.rng.nextRange(0, 3) === 0)) {
             t.state = 102;
           }
         }

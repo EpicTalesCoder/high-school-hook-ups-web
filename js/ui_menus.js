@@ -347,14 +347,6 @@ export class UiMenus {
 
     // Original side ornament (e(0, headerY) at f.java:6318-6324)
     if (showOrnament) {
-      // Soft shadow under the pencil body.
-      ctx.save();
-      ctx.globalAlpha = 0.28;
-      ctx.fillStyle = "#000000";
-      ctx.beginPath();
-      ctx.ellipse(78, headerY + 16, 46, 5, -0.55, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
       drawSpriteFrame(ui9, ctx, 78, 58, headerY, 0, 0);
     }
 
