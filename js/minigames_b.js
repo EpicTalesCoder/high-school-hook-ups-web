@@ -33,6 +33,31 @@ function hitRect(px, py, x, y, w, h) {
   return px >= x && px < x + w && py >= y && py < y + h;
 }
 
+// i.java:728-739 frame box and i.java:714-726 anim-frame box: [minX, minY, maxX, maxY] at (x, y).
+function frameScreenBox(spr, frameIdx, x, y, mmSlot = null) {
+  if (!spr || typeof spr.getFrameBounds !== "function") return null;
+  const fb = spr.getFrameBounds(frameIdx, 0, mmSlot);
+  if (!fb || fb.w <= 0 || fb.h <= 0) return null;
+  return [x + fb.minX, y + fb.minY, x + fb.maxX, y + fb.maxY];
+}
+
+function animFrameScreenBox(spr, animIdx, afLocalIdx, x, y, mmSlot = null) {
+  if (!spr || typeof spr.getAnimFrame !== "function" || typeof spr.getFrameBounds !== "function") return null;
+  const af = spr.getAnimFrame(animIdx, afLocalIdx);
+  if (!af) return null;
+  const fb = spr.getFrameBounds(af.frameIdx, af.flags & 7, mmSlot);
+  if (!fb || fb.w <= 0 || fb.h <= 0) return null;
+  return [x + af.ox + fb.minX, y + af.oy + fb.minY, x + af.ox + fb.maxX, y + af.oy + fb.maxY];
+}
+
+function aabbOverlap(a, b) {
+  return a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+}
+
+function aabbNearMissX(a, b) {
+  return (a[2] < b[0] && b[0] - a[2] < 20) || (a[0] > b[2] && a[0] - b[2] < 20);
+}
+
 function drawFrame(spr, ctx, frame, x, y, pal = 0, tf = 0, mm = null) {
   if (!spr || typeof spr.drawFrame !== "function") return false;
   try {
@@ -805,12 +830,21 @@ export class BalloonMinigame {
         }
 
         const bx = qRound(p.curXQ8), by = qRound(p.curYQ8);
+        // f.java:15421 l[].a.a.a(c.f, 3, z, A, 0) — mg40 frame 3 (a[35]=a(40))
+        const balloonBox = frameScreenBox(gc.sprites?.mg40, 3, bx, by, null);
+        const nowMs = gc.state?.nowMs ?? 0;
         for (const t of this.targets) {
           if (t.state !== 101) continue;
           const tx = qRound(t.xQ8), ty = qRound(t.yQ8);
           // Lane guard + hit only while in flight (f.java:15426-15427, 15436)
           const laneOk = !((tx < t.destXPx && p.lane === 1) || (tx > t.destXPx && p.lane === 0));
-          if (laneOk && p.inFlight && Math.abs(bx - tx) <= 23 && by >= ty - 48 && by <= ty + 14) {
+          // f.java:15435 k[].a.a.a(c.e, anim.c, anim.d, z, A, 0) — walk anim 4/6
+          const body = gc.sprites?.charBody?.(t.arch);
+          const anim = t.lane === 0 ? 4 : 6;
+          const af = Math.floor(nowMs / 120) % 6;
+          const targetBox = animFrameScreenBox(body, anim, af, tx, ty, t.outfit);
+          if (!balloonBox || !targetBox) continue;
+          if (laneOk && p.inFlight && aabbOverlap(balloonBox, targetBox)) {
             this.hits++;
             t.state = 103;
             t.hitTimerMs = 450;
@@ -821,8 +855,8 @@ export class BalloonMinigame {
             gc.audio?.play(11, false);
             break;
           }
-          // Near-miss: lane guard OR 1/4 random (f.java:15450-15453); edge gap kept approx (sprite bbox deferred)
-          if (!p.inFlight && p.hitFlag && Math.abs(bx - tx) < 42 && (laneOk || this.rng.nextRange(0, 3) === 0)) {
+          // Near-miss: horizontal bbox gap < 20; laneOk OR 1/4 random (f.java:15450-15453)
+          if (!p.inFlight && p.hitFlag && aabbNearMissX(balloonBox, targetBox) && (laneOk || this.rng.nextRange(0, 3) === 0)) {
             t.state = 102;
           }
         }
