@@ -20,6 +20,13 @@ export const ROOM_SPECS = [
   { id: 9, name: 'Garden',     baseMap: '/42', overlayMap: '/43', entityPack: '/53', baseTs: 1,  overlayTs: 3,  hasOverlay: true },
 ];
 
+function clampTileIndex(v, size) {
+  const hi = size - 1;
+  if (hi < 0) return 0;
+  const capped = v > hi ? hi : v;
+  return capped < 0 ? 0 : capped;
+}
+
 export function mapCollisionNibble(nibble) {
   // Exact mapping from f.java:12990-13013.
   switch (nibble & 0x0F) {
@@ -49,7 +56,9 @@ export class TilemapEngine {
     this.baseTs = null;
     this.overlayTs = null;
     this.coll = null;     // Uint8Array (bits: 1=map solid, 2=dynamic NPC solid)
-    this.overhead = null; // Uint8Array (8=overhead/roof)
+    this.overhead = null; // union of base|overlay bit 8, for isOverheadTile only
+    this.baseOverhead = null; // f.i bit 8 (f.java:12986, 13224)
+    this.overlayOverhead = null; // f.j bit 8 (f.java:12979, 13246)
     this.w = 0;
     this.h = 0;
     this.pixelW = 0;
@@ -134,6 +143,8 @@ export class TilemapEngine {
     const total = this.w * this.h;
     this.coll = new Uint8Array(total);
     this.overhead = new Uint8Array(total);
+    this.baseOverhead = new Uint8Array(total);
+    this.overlayOverhead = new Uint8Array(total);
 
     // Apply collision nibbles from room pack entry [1] (f.java:3019-3020) and overlay entry [3] (f.java:3025).
     if (this.packs.getPackCount(spec.entityPack) >= 2) {
@@ -156,6 +167,8 @@ export class TilemapEngine {
     this.overlayTs = null;
     this.coll = null;
     this.overhead = null;
+    this.baseOverhead = null;
+    this.overlayOverhead = null;
     this.w = 0;
     this.h = 0;
     this.pixelW = 0;
@@ -174,12 +187,19 @@ export class TilemapEngine {
         const packed = nibbles[tid >> 1];
         const nib = (tid & 1) === 0 ? ((packed >> 4) & 0x0F) : (packed & 0x0F);
         const flag = mapCollisionNibble(nib);
+        // f.java:12957-12980: base flag stays in i[]; overlay solid ORs into i,
+        // overlay overhead bit 8 goes only into j[]. Walking collision is unchanged.
         if (!isOverlay) {
           this.coll[idx] = flag & 1;
-          this.overhead[idx] = flag & 8;
+          const bit = flag & 8;
+          this.baseOverhead[idx] = bit;
+          this.overhead[idx] = bit;
         } else {
           if (flag === 1 || flag === 9) this.coll[idx] |= 1;
-          if (flag === 8 || flag === 9) this.overhead[idx] |= 8;
+          if (flag === 8 || flag === 9) {
+            this.overlayOverhead[idx] |= 8;
+            this.overhead[idx] |= 8;
+          }
         }
       }
     }
@@ -195,6 +215,76 @@ export class TilemapEngine {
   isOverheadTile(tx, ty) {
     if (!this.overhead || tx < 0 || tx >= this.w || ty < 0 || ty >= this.h) return false;
     return this.overhead[ty * this.w + tx] !== 0;
+  }
+
+  // f.java:13140-13272. Screen box is [minX, minY, maxX, maxY].
+  // Returns true only when the bottom tile row of the (possibly clipped) range
+  // was redrawn. Java also sets c.c there; no draw-frame reader uses that flag.
+  restampBox(ctx, box, force, camX, camY, entities) {
+    const baseBits = this.baseOverhead;
+    if (!ctx || !baseBits || !box || box.length < 4 || this.w <= 0 || this.h <= 0) return false;
+    const width = this.w;
+    const height = this.h;
+    let x0 = clampTileIndex(floorDiv16(box[0] + camX), width);
+    let y0 = clampTileIndex(floorDiv16(box[1] + camY), height);
+    let x1 = clampTileIndex(floorDiv16(box[2] + camX), width);
+    let y1 = clampTileIndex(floorDiv16(box[3] + camY), height);
+    if (force) {
+      const clipped = this._clipTilesToType19(x0, y0, x1, y1, camX, camY, entities);
+      if (!clipped) return false;
+      x0 = clipped[0];
+      y0 = clipped[1];
+      x1 = clipped[2];
+      y1 = clipped[3];
+    }
+    const overBits = this.overlayOverhead;
+    const drawOverlay = this.hasOverlay && !!overBits;
+    let hit = false;
+    for (let ty = y0; ty <= y1; ty++) {
+      let index = x0 + ty * width;
+      for (let tx = x0; tx <= x1; tx++) {
+        if (index > baseBits.length) return false;
+        if (force || (baseBits[index] & 8) !== 0) {
+          if (ty === y1) hit = true;
+          this.drawLayerCell(ctx, 0, tx, ty, camX, camY);
+        }
+        if (drawOverlay && (force || (overBits[index] & 8) !== 0)) {
+          if (ty === y1) hit = true;
+          this.drawLayerCell(ctx, 1, tx, ty, camX, camY);
+        }
+        index++;
+      }
+    }
+    return hit;
+  }
+
+  // f.java:13156-13185. First p=19 whose screen rect overlaps the tile box
+  // and whose bottom tile is strictly below the box bottom.
+  _clipTilesToType19(x0, y0, x1, y1, camX, camY, entities) {
+    if (!entities) return null;
+    const width = this.w;
+    const height = this.h;
+    for (let i = 0; i < entities.length; i++) {
+      const e = entities[i];
+      if (!e || e.type !== 19) continue;
+      const sx = e.screenX | 0;
+      const sy = e.screenY | 0;
+      const rw = e.c ? (e.c[0] | 0) : 0;
+      const rh = e.c ? (e.c[1] | 0) : 0;
+      const rx0 = clampTileIndex(floorDiv16(sx + camX), width);
+      const ry0 = clampTileIndex(floorDiv16(sy + camY), height);
+      const rx1 = clampTileIndex(floorDiv16(sx + rw + camX), width);
+      const ry1 = clampTileIndex(floorDiv16(sy + rh + camY), height);
+      if (x0 <= rx1 && x1 >= rx0 && y0 <= ry1 && y1 >= ry0 && y1 <= ry1 - 1) {
+        return [
+          x0 > rx0 ? x0 : rx0,
+          y0 > ry0 ? y0 : ry0,
+          x1 < rx1 ? x1 : rx1,
+          y1 < ry1 ? y1 : ry1,
+        ];
+      }
+    }
+    return null;
   }
 
   setDynamicNpcSolid(tx, ty, solid) {
@@ -233,6 +323,30 @@ export class TilemapEngine {
     return this.h;
   }
 
+  drawLayerCell(ctx, layerIndex, tx, ty, camX, camY) {
+    const layer = layerIndex === 1 ? this.overlayLayer : this.baseLayer;
+    const ts = layerIndex === 1 ? this.overlayTs : this.baseTs;
+    this._blitTile(ctx, layer, ts, tx, ty, camX, camY);
+  }
+
+  // Same blit as the full-map pass: tile id + attr, flip anchor from h.java:699-704.
+  _blitTile(ctx, layer, ts, tx, ty, camX, camY) {
+    if (!ctx || !layer || !ts) return;
+    if (tx < 0 || ty < 0 || tx >= layer.w || ty >= layer.h) return;
+    const idx = ty * layer.w + tx;
+    const tid = layer.tiles[idx];
+    if (tid === 255 || tid >= ts.frames.length) return;
+    const attr = layer.attrs[idx] & 3;
+    const pal = this.activeVariant < ts.palCount ? this.activeVariant : 0;
+    const entry = ts.getFrameCanvas(tid, pal, attr, null);
+    if (!entry) return;
+    const cx = Math.round(camX);
+    const cy = Math.round(camY);
+    const dx = tx * TILE_SIZE - cx + ((attr & 1) ? TILE_SIZE : 0) + entry.ox;
+    const dy = ty * TILE_SIZE - cy + ((attr & 2) ? TILE_SIZE : 0) + entry.oy;
+    ctx.drawImage(entry.canvas, dx, dy);
+  }
+
   _drawLayer(ctx, layer, ts, camX, camY, viewW, viewH) {
     if (!ctx || !layer || !ts) return;
     const cx = Math.round(camX);
@@ -241,23 +355,9 @@ export class TilemapEngine {
     const ty0 = Math.max(0, floorDiv16(cy));
     const tx1 = Math.min(layer.w - 1, floorDiv16(cx + viewW - 1));
     const ty1 = Math.min(layer.h - 1, floorDiv16(cy + viewH - 1));
-    const pal = this.activeVariant < ts.palCount ? this.activeVariant : 0;
-
     for (let ty = ty0; ty <= ty1; ty++) {
-      const sy = ty * TILE_SIZE - cy;
-      const rowOff = ty * layer.w;
       for (let tx = tx0; tx <= tx1; tx++) {
-        const tid = layer.tiles[rowOff + tx];
-        if (tid === 255 || tid >= ts.frames.length) continue;
-        const attr = layer.attrs[rowOff + tx] & 3;
-        const sx = tx * TILE_SIZE - cx;
-        // Cached full-color tile frame canvas with exact h.java:699-704 flip anchor compensation
-        const entry = ts.getFrameCanvas(tid, pal, attr, null);
-        if (entry) {
-          const dx = sx + ((attr & 1) ? TILE_SIZE : 0) + entry.ox;
-          const dy = sy + ((attr & 2) ? TILE_SIZE : 0) + entry.oy;
-          ctx.drawImage(entry.canvas, dx, dy);
-        }
+        this._blitTile(ctx, layer, ts, tx, ty, cx, cy);
       }
     }
   }
