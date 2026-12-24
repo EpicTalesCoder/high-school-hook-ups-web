@@ -348,6 +348,8 @@ export class UiMenus {
     // Original side ornament (e(0, headerY) at f.java:6318-6324)
     if (showOrnament) {
       drawSpriteFrame(ui9, ctx, 78, 58, headerY, 0, 0);
+      // Second layer: a[10] (/7[22] = ui10) frame 4 at (58, headerY) (f.java:6684)
+      drawSpriteFrame(ui10, ctx, 4, 58, headerY, 0, 0);
     }
 
     if (titleStr) {

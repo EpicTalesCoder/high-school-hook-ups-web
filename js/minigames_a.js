@@ -746,7 +746,6 @@ const ARCADE_WAYPOINTS = [
   112, 32, 372, 165, 360, 192, 40, 192, 28, 165, 288, 32,
   112, 32, 28, 165, 288, 32, 372, 165,
 ];
-const ENEMY_SCORE = [200, 50, 100, 150];
 
 export class ArcadeMinigame {
   constructor() {
@@ -760,6 +759,7 @@ export class ArcadeMinigame {
     this.powerupBlinkStep = 0;
     this.playerFlashStep = 0;
     this.bossFlashStep = 0;
+    this.bossDeathTimerMs = 0;
     this.score = 0;
     this.comboQ8 = 256;
     this.extraLives = 2;
@@ -795,6 +795,7 @@ export class ArcadeMinigame {
     this.powerupBlinkStep = 0;
     this.playerFlashStep = 0;
     this.bossFlashStep = 0;
+    this.bossDeathTimerMs = 0;
     this.score = 0;
     this.comboQ8 = 256;
     this.extraLives = 2;
@@ -1109,9 +1110,11 @@ export class ArcadeMinigame {
     if (this.boss.active) {
       if (this.boss.alive === 0) {
         this.bossFlashStep++;
-        this.stateTimerMs += dtMs;
+        // Boss explosion timer is the boss actor's own c[10] (r = 0 at death, f.java:8651),
+        // independent of the player respawn timer stateTimerMs (f.java:8662-8670)
+        this.bossDeathTimerMs += dtMs;
         // Boss explosion lasts 3500 ms, then the round ends (f.java:8672-8678, c.java:4623-4625)
-        if (this.stateTimerMs >= 3500) {
+        if (this.bossDeathTimerMs >= 3500) {
           this.boss.active = false;
           this.phase = 4;
           this.stateTimerMs = 0;
@@ -1165,12 +1168,11 @@ export class ArcadeMinigame {
           }
         }
         if (!hitSomething && this.boss.active && this.boss.alive === 1 && this.score >= 3500 && this._hit(this.boss, 24, 16, b, 4, 6)) {
-          this.boss.hp--;
-          this.score += 50;
+          this.boss.hp--; // no score per boss hit; only +700 on kill (f.java:8647-8655)
           if (this.boss.hp <= 0) {
             this.boss.alive = 0;
             this.score += 700; // f.java:8654
-            this.stateTimerMs = 0;
+            this.bossDeathTimerMs = 0; // r = 0 (f.java:8651)
             gc.audio?.play(7, false);
           }
           hitSomething = true;
