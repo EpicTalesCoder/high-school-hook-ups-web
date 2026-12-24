@@ -1258,6 +1258,56 @@ function getAnimDurationMs(spr, animIdx, frameIdx) {
   return 132;
 }
 
+// Screen bbox helpers for the Pass 2 cutaway (i.java:714-736 computes [minX, minY, maxX, maxY], max exclusive).
+function animFrameScreenBox(spr, animIdx, afLocalIdx, x, y, mmSlot) {
+  const af = typeof spr.getAnimFrame === "function" ? spr.getAnimFrame(animIdx, afLocalIdx) : null;
+  if (!af) return null;
+  const tf = af.flags & 7;
+  // Anim offset is only transformed by the caller tf (0 here), not by af.flags (i.java:831-860).
+  const ox = af.ox;
+  const oy = af.oy;
+  const mm = mmSlot >= 0 ? mmSlot : null;
+  const fb = spr.getFrameBounds(af.frameIdx, tf, mm);
+  if (!fb || fb.w <= 0 || fb.h <= 0) return null;
+  return [x + ox + fb.minX, y + oy + fb.minY, x + ox + fb.maxX, y + oy + fb.maxY];
+}
+
+function frameScreenBox(spr, frameIdx, x, y, mmSlot) {
+  const fb = spr.getFrameBounds(frameIdx, 0, mmSlot >= 0 ? mmSlot : null);
+  if (!fb || fb.w <= 0 || fb.h <= 0) return null;
+  return [x + fb.minX, y + fb.minY, x + fb.maxX, y + fb.maxY];
+}
+
+// c.java a(int[]): only stored if it overlaps the 400x240 screen, then clamped to it.
+function storeOccluder(rects, box) {
+  if (!box) return;
+  const d = box.slice();
+  if (d[0] <= SRC_WIDTH && d[2] >= 0 && d[1] <= SRC_HEIGHT && d[3] >= 0) {
+    if (d[0] < 0) d[0] = 0;
+    if (d[2] > SRC_WIDTH) d[2] = SRC_WIDTH;
+    if (d[1] < 0) d[1] = 0;
+    if (d[3] > SRC_HEIGHT) d[3] = SRC_HEIGHT;
+    rects.push(d);
+  }
+}
+
+// NPC / player: e[3]-- (c.java:1983, 2090). Tile-based +/-15 / +/-21 expansion is not reproduced.
+function pushAnimOccluder(rects, spr, animIdx, afLocalIdx, x, y, mmSlot) {
+  const box = animFrameScreenBox(spr, animIdx, afLocalIdx, x, y, mmSlot);
+  if (!box) return;
+  box[3]--;
+  storeOccluder(rects, box);
+}
+
+function pushFrameOccluder(rects, spr, frameIdx, x, y, mmSlot) {
+  storeOccluder(rects, frameScreenBox(spr, frameIdx, x, y, mmSlot));
+}
+
+// q.a(d, e) (q.java:574-581): inclusive rectangle overlap.
+function rectsOverlap(d, e) {
+  return !(d[2] < e[0] || d[0] > e[2] || d[3] < e[1] || d[1] > e[3]);
+}
+
 function drawSpriteAnimFrame(ctx, spr, animIdx, frameIdx, x, y, pal = 0, tf = 0, mmSlot = -1) {
   if (!spr) return;
   if (typeof spr.setPalette === "function") spr.setPalette(pal);
@@ -3552,15 +3602,47 @@ export class WorldEngine {
     this.particles.render(ctx, gc, gc?.state?.subState === 6);
   }
 
+  // Pass 2 redraw of p=16 c[6]==0 props clipped to earlier occluders (c.java:2117-2145).
+  _drawPropCutaway(ctx, e, occluderRects) {
+    const spr = this.propSprites[e.spriteIdx];
+    if (!spr || !e.c) return;
+    const sx = Math.round(e.screenX);
+    const sy = Math.round(e.screenY);
+    const py = sy - e.c[4];
+    const box = frameScreenBox(spr, e.c[0], sx, py, 0);
+    if (!box) return;
+    box[0]--; // e[0]-- (c.java:2127)
+    // c.java:2133 `this.a.a.a(1)` selects module-mapping slot 1 (/8[2s+1]), not colour palette 1.
+    const mm = 1;
+    for (let k = 0; k < occluderRects.length; k++) {
+      const d = occluderRects[k];
+      if (!rectsOverlap(d, box)) continue;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(d[0], d[1], d[2] - d[0], d[3] - d[1] + 1);
+      ctx.clip();
+      drawSpriteFrame(ctx, spr, e.c[0], sx, py, 0, 0, mm);
+      ctx.restore();
+    }
+  }
+
   _renderBucket(ctx, gc, b, foregroundOnly = null) {
     const list = this.buckets[b];
     const ui9 = gc?.sprites?.ui9 || null;
+    // Pass 2 cutaway occluders (c.java d[][], M = 0 at c.java:665)
+    const occluderRects = [];
+    const pass2 = b === 1 && foregroundOnly === true;
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       if (e.hidden || e.type === -1 || !this._isOnScreen(e)) continue;
+      const underOverlay = e.type === 16 && !!e.c && e.c[6] === 0;
       if (foregroundOnly !== null) {
-        const underOverlay = e.type === 16 && !!e.c && e.c[6] === 0;
-        if (underOverlay === foregroundOnly) continue;
+        // Pass 1 draws only p=16 c[6]==0; Pass 2 draws everything else plus the cutaway redraw of p=16 c[6]==0.
+        if (foregroundOnly === false && !underOverlay) continue;
+        if (foregroundOnly === true && underOverlay) {
+          this._drawPropCutaway(ctx, e, occluderRects);
+          continue;
+        }
       }
       const sx = Math.round(e.screenX);
       const sy = Math.round(e.screenY);
@@ -3576,6 +3658,7 @@ export class WorldEngine {
             ctx.ellipse(sx, sy - 2, 10, 4, 0, 0, Math.PI * 2);
             ctx.fill();
             drawSpriteAnimFrame(ctx, spr, e.bodyAnim, e.bodyFrame, sx, sy, pal, 0, mm);
+            if (pass2) pushAnimOccluder(occluderRects, spr, e.bodyAnim, e.bodyFrame, sx, sy, mm);
           }
           if (e.questAnim >= 0 && ui9) {
             drawSpriteAnimFrame(ctx, ui9, e.questAnim, e.questFrame, sx, sy - 75, 0, 0);
@@ -3604,6 +3687,7 @@ export class WorldEngine {
             ctx.ellipse(sx, sy - 2, 11, 4, 0, 0, Math.PI * 2);
             ctx.fill();
             drawSpriteAnimFrame(ctx, spr, e.bodyAnim, e.bodyFrame, sx, sy, pal, 0, mm);
+            if (pass2) pushAnimOccluder(occluderRects, spr, e.bodyAnim, e.bodyFrame, sx, sy, mm);
           }
           break;
         }
@@ -3620,6 +3704,8 @@ export class WorldEngine {
         case 16: { // Static prop (/7[s], frame c[0], /8 mm[0])
           const spr = this.propSprites[e.spriteIdx];
           if (spr) drawSpriteFrame(ctx, spr, e.c[0], sx, sy - e.c[4], 0, 0, 0);
+          // p=16 c[6]==1 registers its bbox at (z, A) (c.java:2162)
+          if (pass2 && spr && e.c && e.c[6] === 1) pushFrameOccluder(occluderRects, spr, e.c[0], sx, sy, 0);
           break;
         }
         case 17: { // Animated prop gated by p=52 zone c[1]

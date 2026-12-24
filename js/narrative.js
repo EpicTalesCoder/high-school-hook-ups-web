@@ -2540,6 +2540,7 @@ export class DialogUi {
 
   drawConversation(ctx, gc) {
     const ui9 = gc?.sprites?.ui9;
+    const touch36 = gc?.sprites?.touch36;
     const fx21 = gc?.sprites?.fx21;
     const font1 = gc?.sprites?.font1;
     const nowMs = gc?.state?.nowMs ?? 0;
@@ -2567,10 +2568,14 @@ export class DialogUi {
 
     // Feedback banner (BEST / GOOD / BAD / COMPLETE FAILURE)
     if (this.convFeedbackStrId >= 0 && this.convFeedbackTimerMs > 0) {
-      const fb = (gc?.packs?.getString(this.convFeedbackStrId) || "").toUpperCase();
-      ctx.fillStyle = this.convFeedbackStrId === 1706 ? "#22aa55" : this.convFeedbackStrId === 1704 ? "#dd9911" : "#cc2244";
-      ctx.fillRect(140, 38, 120, 18);
-      fontDraw(font1, ctx, fb, 200, 47, 4, 3);
+      // Java f.java:12581-12590: no opaque box; font3, alpha eI/1500, y = 95 - 55*eI/1500 (drifts 40 -> 95 while fading)
+      const fb = (gc?.packs?.getString(this.convFeedbackStrId) || "").trim().toUpperCase();
+      const fbFont = gc?.sprites?.font3 || font1;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, this.convFeedbackTimerMs / 1500));
+      const fbY = Math.round(95 - (55 * this.convFeedbackTimerMs) / 1500);
+      fontDraw(fbFont, ctx, fb, 200, fbY, 0, 17);
+      ctx.restore();
     }
 
     // Real /7[44] speech bubble panel at (200, 130) (f.java:10459-10462)
@@ -2631,11 +2636,12 @@ export class DialogUi {
       }
       ctx.restore();
 
+      // Scroll/confirm arrows: a[9] = touch36 (/7[46]) anim 39 (f.java:2762, 10544-10592), tf 3 (up), 0 (down), 4 (confirm)
       if (overflow) {
-        if (this.choiceScroll > 0) drawAnimSafe(ui9, ctx, 3, 0, 200, 128, 0, 0);
-        if (this.choiceScroll + 3 < count) drawAnimSafe(ui9, ctx, 0, 0, 200, 227, 0, 0);
+        if (this.choiceScroll > 0) drawAnimSafe(touch36, ctx, 39, 0, 200, 128, 0, 3);
+        if (this.choiceScroll + 3 < count) drawAnimSafe(touch36, ctx, 39, 0, 200, 227, 0, 0);
       }
-      drawAnimSafe(ui9, ctx, 5, 0, 15, 175, 0, 0);
+      drawAnimSafe(touch36, ctx, 39, 0, 15, 175, 0, 4);
       if (this.convSpeechTimerMs >= 200 && (nowMs & 256) !== 0) {
         fontDraw(font1, ctx, gc?.packs?.getString(44) || "SELECT", 200, 222, 0, 3);
       }
