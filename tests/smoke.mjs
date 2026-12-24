@@ -68,6 +68,16 @@ async function state() {
       } : null,
       mapW: (gc?.tilemap?.width || 0) * 16,
       mapH: (gc?.tilemap?.height || 0) * 16,
+      cn: gc?.chineseClass ? {
+        active: gc.chineseClass.isActive(),
+        phase: gc.chineseClass.phase,
+        score: gc.chineseClass.score,
+        qIndex: gc.chineseClass.qIndex,
+        correct: gc.chineseClass.getCorrectIndex?.() ?? -1,
+        progress: gc.save?.chineseProgress || null,
+        xpTarget: gc.world?.reputation?.xpTarget ?? 0,
+      } : null,
+      inChineseClass: !!gc?.world?.isInChineseClassroom?.(),
     };
   });
 }
@@ -187,6 +197,97 @@ try {
   cst = await waitForState((x) => x.gameState === 21, "tapping carousel panel did not open MAP");
   await press("x", 300);
   cst = await waitForState((x) => x.gameState === 15, "B did not close MAP after panel tap");
+
+  // --- Custom feature: Toà Ngoại Ngữ (campus) -> Lớp Tiếng Trung 2F -> lesson event ---
+  await page.evaluate(() => {
+    window.gc.save.chineseProgress = { bestScore: 0, stars: 0, plays: 0 };
+    window.gc.loadChapterRoom(11, 5, { spawnX: 400, spawnY: 1376, skipEntryController: true });
+  });
+  await page.waitForTimeout(400);
+  st = await state();
+  if (st.roomQ !== 5) fail(`chinese flow: expected campus room 5, got ${st.roomQ}`);
+  const flSolid = await page.evaluate(() => {
+    const w = window.gc.world;
+    return {
+      wall: w._isSolidTile(10, 76, window.gc),
+      doorGap: w._isSolidTile(24, 83, window.gc),
+      doorFound: !!w.triggerList.find((t) => t.id === 92001),
+    };
+  });
+  if (!flSolid.wall || flSolid.doorGap || !flSolid.doorFound) {
+    fail(`FL building collision/door wrong: ${JSON.stringify(flSolid)}`);
+  }
+  await page.screenshot({ path: "docs/audit/chinese_01_campus_building.png" });
+  // Step into the door trigger -> warp to Chinese classroom (roomQ 2).
+  await page.evaluate(() => {
+    const pl = window.gc.world.player;
+    pl.xQ8 = 400 << 8; pl.yQ8 = 1336 << 8; pl.prevXQ8 = pl.xQ8; pl.prevYQ8 = pl.yQ8;
+  });
+  st = await waitForState((x) => x.roomQ === 2, "FL door did not warp to room 2 classroom");
+  await page.waitForTimeout(300);
+  st = await state();
+  if (!st.inChineseClass) fail(`expected player inside Chinese classroom, player=${JSON.stringify(st.player)} roomQ=${st.roomQ}`);
+  const teacherInfo = await page.evaluate(() => {
+    const w = window.gc.world;
+    const t = w.actorList.find((e) => e && e.customChineseTeacher);
+    return t ? { id: t.id, hidden: t.hidden, spriteIdx: t.spriteIdx, portraitIdx: t.portraitIdx, c5: t.c[5], x: t.xQ8 >> 8, y: t.yQ8 >> 8 } : null;
+  });
+  if (!teacherInfo || teacherInfo.hidden || teacherInfo.spriteIdx < 0) {
+    fail(`chinese teacher missing/invalid: ${JSON.stringify(teacherInfo)}`);
+  }
+  await page.screenshot({ path: "docs/audit/chinese_02_classroom.png" });
+  // Dismiss any entry dialog, stand south of the teacher in the aisle, interact (A).
+  for (let i = 0; i < 20; i++) {
+    st = await state();
+    if (st.dialogMode === 0 && !st.scriptRunning && !st.cutscene) break;
+    await press("Enter", 140);
+  }
+  await page.evaluate((t) => {
+    const pl = window.gc.world.player;
+    pl.xQ8 = t.x << 8; pl.yQ8 = (t.y + 25) << 8; pl.prevXQ8 = pl.xQ8; pl.prevYQ8 = pl.yQ8;
+  }, teacherInfo);
+  await page.waitForTimeout(450);
+  await press("Enter", 250);
+  st = await waitForState((x) => x.cn?.active, "talking to Chinese teacher did not start the lesson");
+  await page.screenshot({ path: "docs/audit/chinese_03_lesson_intro.png" });
+  // Intro pages (3) then quiz: answer every question correctly via getCorrectIndex.
+  for (let i = 0; i < 3; i++) await press("Enter", 200);
+  st = await waitForState((x) => x.cn?.phase === "quiz", "lesson did not reach quiz phase");
+  const xpBefore = st.cn.xpTarget;
+  for (let qi = 0; qi < 5; qi++) {
+    const correct = await page.evaluate(() => {
+      const c = window.gc.chineseClass;
+      const idx = c.getCorrectIndex();
+      c.selected = idx;
+      return idx;
+    });
+    if (correct < 0) fail(`quiz question ${qi} has no correct index`);
+    await press("Enter", 200);
+    await page.waitForTimeout(1250); // feedback (1000ms) -> next question / done
+    st = await state();
+    if (qi === 0) await page.screenshot({ path: "docs/audit/chinese_04_quiz.png" });
+  }
+  st = await waitForState((x) => x.cn?.phase === "done", "lesson did not reach done phase");
+  if (st.cn.score !== 5) fail(`expected perfect score 5, got ${st.cn.score}`);
+  await press("Enter", 350);
+  st = await waitForState((x) => x.cn && !x.cn.active, "lesson did not close after results");
+  st = await state();
+  if (!st.cn.progress || st.cn.progress.bestScore !== 5 || st.cn.progress.stars !== 3 || st.cn.progress.plays < 1) {
+    fail(`chineseProgress not saved correctly: ${JSON.stringify(st.cn.progress)}`);
+  }
+  if (!(st.cn.xpTarget > xpBefore)) fail(`lesson XP not awarded: before=${xpBefore} after=${st.cn.xpTarget}`);
+  if (st.cn.active) fail("lesson restarted immediately after finishing (stale A press)");
+  // Exit classroom via south exit trigger -> back to campus door spawn.
+  await page.evaluate(() => {
+    const pl = window.gc.world.player;
+    pl.xQ8 = 144 << 8; pl.yQ8 = 264 << 8; pl.prevXQ8 = pl.xQ8; pl.prevYQ8 = pl.yQ8;
+  });
+  st = await waitForState((x) => x.roomQ === 5, "classroom exit did not warp back to campus");
+  await page.waitForTimeout(300);
+  st = await state();
+  if (!st.player || st.player.x !== 400 || st.player.y !== 1376) {
+    fail(`exit spawn wrong: ${JSON.stringify(st.player)}`);
+  }
 
   // Launch each minigame from the live controller and confirm it stays up without console errors.
   for (let mg = 0; mg < 7; mg++) {

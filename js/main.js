@@ -20,6 +20,7 @@ import { NarrativeEngine } from "./narrative.js";
 import { UiMenus, PAUSE_MENU_IDS } from "./ui_menus.js";
 import { MinigamesA } from "./minigames_a.js";
 import { MinigamesB } from "./minigames_b.js";
+import { ChineseClass } from "./chinese_class.js";
 
 const W = 400;
 const H = 240;
@@ -213,6 +214,7 @@ const narrative = new NarrativeEngine();
 const ui = new UiMenus();
 const minigamesA = new MinigamesA();
 const minigamesB = new MinigamesB();
+const chineseClass = new ChineseClass();
 const save = SaveManager.load();
 
 const runtimeOverlays = {
@@ -250,6 +252,7 @@ const gc = {
   tilemap,
   world,
   narrative,
+  chineseClass,
   ui,
   save,
   sprites: null,
@@ -352,6 +355,8 @@ const gc = {
     world.backpack.reset();
     world.reputation.reset();
     narrative.script.clear();
+    chineseClass.close();
+    gc.save.chineseProgress = { bestScore: 0, stars: 0, plays: 0 };
     gc.state.chapterP = 11;
     gc.state.roomQ = 5;
     gc.state.variantR = 0;
@@ -406,6 +411,7 @@ const gc = {
       gc.save.friendProfilesMask = 0;
       gc.save.invGlobalMask = 1;
       gc.save.invChapterMask = 0;
+      gc.save.chineseProgress = { bestScore: 0, stars: 0, plays: 0 };
       world.backpack.addItem(0);
     }
 
@@ -980,7 +986,9 @@ function syncStatusUi() {
       const mNames = { 20: "Math", 21: "Arcade", 22: "Basketball", 23: "Dance", 24: "Water Balloon", 25: "Queens", 26: "History" };
       label = mNames[gc.state.subState] || "Minigame";
     } else if (st === 15) {
-      label = `Ch.${gc.state.chapterP - 10} · ${packs.getString(1108 + gc.state.roomQ) || ("Room " + gc.state.roomQ)}`;
+      label = (gc.state.roomQ === 2 && world.player && world.isInChineseClassroom?.())
+        ? "Toà Ngoại Ngữ · Lớp Tiếng Trung (2F)"
+        : `Ch.${gc.state.chapterP - 10} · ${packs.getString(1108 + gc.state.roomQ) || ("Room " + gc.state.roomQ)}`;
     }
     hudRoomEl.textContent = label;
   }
@@ -1102,6 +1110,14 @@ function updateFrame(dtMs) {
     return;
   }
 
+  if (st === 15 && chineseClass.isActive()) {
+    chineseClass.update(gc, dtMs);
+    // If the lesson just finished/closed on this same Enter press, do not let
+    // world.update() re-trigger the teacher interact with the stale aP flag.
+    if (chineseClass.isActive()) world.update(gc, dtMs);
+    return;
+  }
+
   if (st === 15) {
     // World Exploration, Narrative, Cutscenes & HUD shortcuts
     if ((narrative.dialogUi?.mode ?? 0) !== 0 || narrative.isCutsceneActive() || narrative.isScriptRunning()) {
@@ -1190,6 +1206,7 @@ function renderFrame() {
       ui.drawHud(gc, ctx);
     }
     narrative.draw(ctx, gc);
+    chineseClass.render(ctx, gc);
     if (narrative.isCutsceneActive()) {
       // Capture: cyan SKIP at bottom-left, round green pause at bottom-right. /7[46] frames 78 and 67.
       const touch36 = gc.sprites?.touch36;
