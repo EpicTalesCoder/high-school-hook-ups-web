@@ -1978,6 +1978,9 @@ export class WorldEngine {
         e.c[1] = at(5);
         break;
       case 10:
+        // Overlay marker (c.java:5326-5331): w=0 so it y-sorts with props.
+        e.depthW = 0;
+        break;
       case 13:
         e.depthW = 100;
         break;
@@ -3477,7 +3480,7 @@ export class WorldEngine {
   }
 
   _isOnScreen(e) {
-    if (e.type === 56 || e.type === 27 || e.type === 102) return true;
+    if (e.type === 10 || e.type === 56 || e.type === 27 || e.type === 102) return true;
     return e.screenY + 165 >= 0 && e.screenY - 165 <= SRC_HEIGHT &&
            e.screenX + 165 >= 0 && e.screenX - 165 <= SRC_WIDTH;
   }
@@ -3586,7 +3589,7 @@ export class WorldEngine {
   }
 
   // -------------------------------------------------------------------------
-  // Exact 1:1 Rendering (base tiles -> Y-sorted chars/props w/ *_MM -> overlay -> fog -> arrows -> particles)
+  // Exact 1:1 Rendering (base tiles -> Y-sorted chars/props w/ overlay p=10 -> fog -> arrows -> particles)
   // -------------------------------------------------------------------------
   render(ctx, gc) {
     ctx.imageSmoothingEnabled = false;
@@ -3604,17 +3607,9 @@ export class WorldEngine {
     // Entities bucket 0 (bg effects/rain)
     this._renderBucket(ctx, gc, 0);
 
-    // Only p=16 props with c[6]==0 are drawn before the overlay (c.java:665-677, 2117-2123);
-    // every other bucket-1 entity (player, NPCs, p=17, p=6, p=2, p=16 with c[6]==1) draws after it (c.java:681-690, 2029).
-    // depthW > 100 forces c[6]=1 on p=16 (c.java:5378-5380), so the school gate still draws above the overlay.
-    this._renderBucket(ctx, gc, 1, false);
-
-    // Overlay Tilemap (Q=5 Campus / Q=9 Garden canopies/roofs overlap characters!)
-    if (gc?.tilemap && typeof gc.tilemap.drawOverlay === "function") {
-      gc.tilemap.drawOverlay(ctx, camX, camY);
-    }
-
-    this._renderBucket(ctx, gc, 1, true);
+    // Overlay p=10 is y-sorted with props (c.java:681-690, 2021-2036). Trees with
+    // larger y draw after the overlay; do not blit the whole overlay over c[6]==0.
+    this._renderBucket(ctx, gc, 1);
 
     // Inactive p=52 room fog rectangles (c.java:700-725)
     if (this.player) {
@@ -3659,23 +3654,21 @@ export class WorldEngine {
     const ui9 = gc?.sprites?.ui9 || null;
     // Pass 2 cutaway occluders (c.java d[][], M = 0 at c.java:665)
     const occluderRects = [];
-    const pass2 = b === 1 && foregroundOnly === true;
+    const pass2 = b === 1;
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       if (e.hidden || e.type === -1 || !this._isOnScreen(e)) continue;
-      const underOverlay = e.type === 16 && !!e.c && e.c[6] === 0;
-      if (foregroundOnly !== null) {
-        // Pass 1 draws only p=16 c[6]==0; Pass 2 draws everything else plus the cutaway redraw of p=16 c[6]==0.
-        if (foregroundOnly === false && !underOverlay) continue;
-        if (foregroundOnly === true && underOverlay) {
-          this._drawPropCutaway(ctx, e, occluderRects);
-          continue;
-        }
-      }
       const sx = Math.round(e.screenX);
       const sy = Math.round(e.screenY);
 
       switch (e.type) {
+        case 10: {
+          // c.java:2021-2036 m() case 10 — campus/garden overlay at this y-sort slot.
+          if (gc?.tilemap && typeof gc.tilemap.drawOverlay === "function") {
+            gc.tilemap.drawOverlay(ctx, this.camera.camX, this.camera.camY);
+          }
+          break;
+        }
         case 4: { // NPC with exact *_MM outfit + palette + shadow + quest icon
           const spr = this.charSprites[e.spriteIdx];
           if (spr) {
@@ -3730,6 +3723,7 @@ export class WorldEngine {
           if (spr) drawSpriteFrame(ctx, spr, e.c[0], sx, sy - e.c[4], 0, 0, 0);
           // p=16 c[6]==1 registers its bbox at (z, A) (c.java:2162)
           if (pass2 && spr && e.c && e.c[6] === 1) pushFrameOccluder(occluderRects, spr, e.c[0], sx, sy, 0);
+          if (pass2 && e.c && e.c[6] === 0) this._drawPropCutaway(ctx, e, occluderRects);
           break;
         }
         case 17: { // Animated prop gated by p=52 zone c[1]
@@ -3799,7 +3793,7 @@ export class WorldEngine {
     // cannot hide them. NPC type 4 uses a[29] (h wrapping a[36]/touch36)
     // anim 11 at (z, A-73); props 16/17/26 use a[36] frames 33-36
     // (f.java:12102-12108, 12376-12431).
-    if (b === 1 && foregroundOnly === true && gc?.state?.subState === 0) {
+    if (b === 1 && gc?.state?.subState === 0) {
       let target = null;
       for (let slot = INTERACT_SLOT_CAP - 1; slot >= 0; slot--) {
         const candidate = this.interactSlots[slot];
