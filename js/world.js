@@ -1291,11 +1291,36 @@ function storeOccluder(rects, box) {
   }
 }
 
-// NPC / player: e[3]-- (c.java:1983, 2090). Tile-based +/-15 / +/-21 expansion is not reproduced.
-function pushAnimOccluder(rects, spr, animIdx, afLocalIdx, x, y, mmSlot) {
+// NPC / player: Java's e[3]-- plus tile-conditional bbox growth (c.java:1781-1888).
+function pushAnimOccluder(rects, spr, animIdx, afLocalIdx, x, y, mmSlot, gc, camX, camY, expansion) {
   const box = animFrameScreenBox(spr, animIdx, afLocalIdx, x, y, mmSlot);
   if (!box) return;
   box[3]--;
+
+  // c.java:1781-1849 (player) and 1856-1888 (NPC) expand the sprite bbox
+  // only when its covered 16px tiles intersect the overhead/occluder mask.
+  const tilemap = gc?.tilemap;
+  if (tilemap?.isOverheadTile) {
+    const minTX = Math.floor((box[0] + camX) / 16);
+    const maxTX = Math.floor((box[2] + camX) / 16);
+    const minTY = Math.floor((box[1] + camY) / 16);
+    const maxTY = Math.floor((box[3] + camY) / 16);
+    let touchesOverhead = false;
+    for (let ty = minTY; ty <= maxTY && !touchesOverhead; ty++) {
+      for (let tx = minTX; tx <= maxTX; tx++) {
+        if (tilemap.isOverheadTile(tx, ty)) {
+          touchesOverhead = true;
+          break;
+        }
+      }
+    }
+    if (touchesOverhead) {
+      box[0] -= expansion;
+      box[1] -= expansion;
+      box[2] += expansion;
+      box[3] += expansion;
+    }
+  }
   storeOccluder(rects, box);
 }
 
@@ -3658,7 +3683,7 @@ export class WorldEngine {
             ctx.ellipse(sx, sy - 2, 10, 4, 0, 0, Math.PI * 2);
             ctx.fill();
             drawSpriteAnimFrame(ctx, spr, e.bodyAnim, e.bodyFrame, sx, sy, pal, 0, mm);
-            if (pass2) pushAnimOccluder(occluderRects, spr, e.bodyAnim, e.bodyFrame, sx, sy, mm);
+            if (pass2) pushAnimOccluder(occluderRects, spr, e.bodyAnim, e.bodyFrame, sx, sy, mm, gc, this.camera.camX, this.camera.camY, 15);
           }
           if (e.questAnim >= 0 && ui9) {
             drawSpriteAnimFrame(ctx, ui9, e.questAnim, e.questFrame, sx, sy - 75, 0, 0);
@@ -3687,7 +3712,7 @@ export class WorldEngine {
             ctx.ellipse(sx, sy - 2, 11, 4, 0, 0, Math.PI * 2);
             ctx.fill();
             drawSpriteAnimFrame(ctx, spr, e.bodyAnim, e.bodyFrame, sx, sy, pal, 0, mm);
-            if (pass2) pushAnimOccluder(occluderRects, spr, e.bodyAnim, e.bodyFrame, sx, sy, mm);
+            if (pass2) pushAnimOccluder(occluderRects, spr, e.bodyAnim, e.bodyFrame, sx, sy, mm, gc, this.camera.camX, this.camera.camY, 21);
           }
           break;
         }
@@ -3771,5 +3796,38 @@ export class WorldEngine {
       }
     }
 
+    // Java f.java:11595-11639 draws interaction prompts from pack_7[46]
+    // (touch36), not ui9 frame 228. Keep them in the final foreground pass
+    // so the prompt cannot be hidden by a canopy/roof overlay.
+    if (b === 1 && foregroundOnly === true && gc?.state?.subState === 0) {
+      let target = null;
+      for (let slot = INTERACT_SLOT_CAP - 1; slot >= 0; slot--) {
+        const candidate = this.interactSlots[slot];
+        if (candidate && !candidate.hidden && [4, 16, 17, 26].includes(candidate.type)) {
+          target = candidate;
+          break;
+        }
+      }
+      const touch36 = gc?.sprites?.touch36;
+      if (target && touch36) {
+        const sx = Math.round(target.screenX);
+        const sy = Math.round(target.screenY);
+        const spr = target.type === 4 ? this.charSprites[target.spriteIdx] : this.propSprites[target.spriteIdx];
+        let box = null;
+        if (target.type === 4 || target.type === 17) {
+          box = animFrameScreenBox(spr, target.bodyAnim, target.bodyFrame, sx, sy, target.type === 4 ? target.c[1] : -1);
+        } else if (target.type === 16) {
+          box = frameScreenBox(spr, target.c[0], sx, sy - target.c[4], -1);
+        } else if (target.type === 26) {
+          const frame = typeof spr?.getAnimFrame === "function" ? spr.getAnimFrame(target.bodyAnim, target.bodyFrame)?.frameIdx : target.c[0];
+          box = frameScreenBox(spr, frame ?? target.c[0], sx, sy - target.c[5], -1);
+        }
+        if (box) {
+          const blink = ((gc.state.nowMs || 0) & 256) !== 0;
+          drawSpriteFrame(ctx, touch36, blink ? 35 : 36, sx, box[1], 0, 0);
+          drawSpriteFrame(ctx, touch36, blink ? 33 : 34, sx, box[3], 0, 0);
+        }
+      }
+    }
   }
 }
