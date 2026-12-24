@@ -2335,6 +2335,15 @@ export class WorldEngine {
     // Custom Toà Ngoại Ngữ footprint on campus (south-west lawn): the wing is
     // solid except the door gap on its south wall (trigger warps inside).
     if (this.roomQ === 5) {
+      // Wayfinding openings (parking lot -> school gate -> FL door):
+      //  - parking exit among the NW cars (tiles 9..11, 12..16)
+      //  - west lane + gate opening through the south fence (tiles 2..5, 12..86):
+      //    without this the fence rows y70..73 seal the lane and the player
+      //    feels trapped at the school gate.
+      //  - south strip along the building front (tiles 2..27, 84..86) to the door.
+      if (tx >= 9 && tx <= 11 && ty >= 12 && ty <= 16) return false;
+      if (tx >= 2 && tx <= 5 && ty >= 12 && ty <= 86) return false;
+      if (tx >= 2 && tx <= 27 && ty >= 84 && ty <= 86) return false;
       const b = FL_BUILDING_TILES;
       if (tx >= b.x0 && tx <= b.x1 && ty >= b.y0 && ty <= b.y1) {
         const isDoorGap = ty === b.y1 && tx >= b.doorTx && tx <= b.doorTx + 1;
@@ -3905,6 +3914,76 @@ export class WorldEngine {
         ctx.stroke();
         ctx.textAlign = "left";
       }
+      // --- Wayfinding from parking lot (north) to FL building (south-west) ---
+      // Route (BFS-verified walkable): parking (NW cars) -> south along west lane
+      // (tile x=3) -> east along corridor y=68 -> south through hedge gap (x~69-79)
+      // -> west along south lawn (y=85-86) -> north into south door (tile 24-25,83).
+      // Signs are drawn wherever the camera is, not only near the building.
+      const wsign = (wx, wy, label, arrow) => {
+        const sx = wx - camX, sy = wy - camY;
+        if (sx < -150 || sx > SRC_WIDTH + 150 || sy < -80 || sy > SRC_HEIGHT + 80) return;
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#6b4226"; ctx.fillRect(sx - 3, sy - 2, 6, 26);
+        ctx.fillStyle = "#8a5a2b"; ctx.fillRect(sx - 78, sy - 30, 156, 26);
+        ctx.strokeStyle = "#f4e3b2"; ctx.lineWidth = 1; ctx.strokeRect(sx - 78, sy - 30, 156, 26);
+        ctx.fillStyle = "#ffffff"; ctx.font = "bold 10px sans-serif";
+        ctx.fillText(label, sx, sy - 12);
+        ctx.font = "bold 14px sans-serif"; ctx.fillStyle = "#ffd23f";
+        const bob2 = Math.sin((gc?.nowMs ?? performance.now()) / 260) * 2;
+        ctx.fillText(arrow, sx, sy + 20 + bob2);
+        ctx.restore();
+      };
+      // At the parking lot itself (cars at ~(174,192)px, tile 10,12): head south.
+      wsign(10 * 16 + 8, 13 * 16, "TOÀ NGOẠI NGỮ ↓", "↓");
+      // Halfway down the west lane (tile 3,40): keep going south.
+      wsign(3 * 16 + 8, 40 * 16, "TOÀ NGOẠI NGỮ ↓", "↓");
+      // Bottom of west lane / start of east corridor (tile 3,68): turn east.
+      wsign(4 * 16 + 8, 68 * 16, "LỐI VÀO →", "→");
+      // East corridor mid-point (tile 40,68): keep going east to the hedge gap.
+      wsign(40 * 16 + 8, 68 * 16, "LỐI VÀO →", "→");
+      // At the hedge gap (tile ~74,68): go south through the opening.
+      wsign(74 * 16 + 8, 68 * 16, "XUỐNG ↓", "↓");
+      // South lawn east end (tile 69,85): turn west toward the door.
+      wsign(69 * 16 + 8, 85 * 16, "← CỬA TÒA", "←");
+      // --- Visible sandy path: parking -> west lane -> school gate -> FL door ---
+      // Drawn here (after actors) with alpha so the route reads at a glance.
+      const pathRect = (tx0, ty0, tx1, ty1) => {
+        const px0 = tx0 * 16 - camX, py0 = ty0 * 16 - camY;
+        const pw = (tx1 - tx0 + 1) * 16, ph = (ty1 - ty0 + 1) * 16;
+        if (px0 + pw < 0 || px0 > SRC_WIDTH || py0 + ph < 0 || py0 > SRC_HEIGHT) return;
+        ctx.save();
+        ctx.globalAlpha = 0.55;
+        ctx.fillStyle = "#d9c48f";
+        ctx.fillRect(px0, py0, pw, ph);
+        ctx.globalAlpha = 0.9;
+        ctx.strokeStyle = "#a8743a";
+        ctx.strokeRect(px0 + 0.5, py0 + 0.5, pw - 1, ph - 1);
+        ctx.restore();
+      };
+      pathRect(2, 12, 5, 86);    // west lane through the school gate
+      pathRect(2, 84, 27, 86);   // south strip to the FL door
+      pathRect(9, 12, 11, 16);   // parking exit among the cars
+      // School-gate posts at the fence opening (tiles 2..5, y~70).
+      {
+        const gx0 = 2 * 16 - camX, gx1 = 6 * 16 - camX, gy = 70 * 16 - camY;
+        if (gx1 > 0 && gx0 < SRC_WIDTH && gy > -60 && gy < SRC_HEIGHT + 60) {
+          ctx.save();
+          ctx.fillStyle = "#7a3b2e";
+          ctx.fillRect(gx0 - 6, gy - 6, 10, 30);
+          ctx.fillRect(gx1 - 4, gy - 6, 10, 30);
+          ctx.fillStyle = "#93262e";
+          ctx.fillRect(gx0 - 26, gy - 16, (gx1 - gx0) + 42, 12);
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 9px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("CỔNG TRƯỜNG", (gx0 + gx1) / 2 - 2, gy - 5);
+          ctx.restore();
+        }
+      }
+      // Extra signs on the short direct route (gate -> south strip -> door).
+      wsign(4 * 16 + 8, 71 * 16, "CỔNG TRƯỜNG ↓", "↓");
+      wsign(12 * 16 + 8, 85 * 16, "LỐI VÀO →", "→");
     } else if (classroomOnly && this.roomQ === 2) {
       const c = CN_CLASS_TILES;
       const x = c.x0 * 16 - camX;

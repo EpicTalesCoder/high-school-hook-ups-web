@@ -217,6 +217,22 @@ try {
   if (!flSolid.wall || flSolid.doorGap || !flSolid.doorFound) {
     fail(`FL building collision/door wrong: ${JSON.stringify(flSolid)}`);
   }
+  // Route from the parking lot (NW cars) to the FL door must be walkable:
+  // west lane + school-gate opening in the south fence + south strip to door.
+  const routeSolid = await page.evaluate(() => {
+    const w = window.gc.world, gc = window.gc;
+    return {
+      parkingExit: w._isSolidTile(10, 14, gc),
+      westLane: w._isSolidTile(3, 40, gc),
+      gateOpening: w._isSolidTile(3, 71, gc),
+      gateOpeningLow: w._isSolidTile(4, 78, gc),
+      southStrip: w._isSolidTile(12, 85, gc),
+      southStripDoor: w._isSolidTile(25, 85, gc),
+    };
+  });
+  for (const [k, v] of Object.entries(routeSolid)) {
+    if (v) fail(`campus route tile unexpectedly solid: ${k} ${JSON.stringify(routeSolid)}`);
+  }
   await page.screenshot({ path: "docs/audit/chinese_01_campus_building.png" });
   // Step into the door trigger -> warp to Chinese classroom (roomQ 2).
   await page.evaluate(() => {
