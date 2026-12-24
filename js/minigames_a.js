@@ -984,7 +984,6 @@ export class ArcadeMinigame {
       this.playerFlashStep = (this.playerFlashStep + 1) & 1;
       if (this.stateTimerMs >= 900) {
         this.playerRespawning = false;
-        this.extraLives--;
         if (this.extraLives < 0) {
           this.extraLives = 0;
           this.phase = 4;
@@ -1031,7 +1030,7 @@ export class ArcadeMinigame {
       if (this._hit(this.player, 12, 12, this.powerup, 10, 10)) {
         this.powerup.active = false;
         this.powerupMs = 7000;
-        this.score += 500;
+        this.score += 400; // f.java:8707
         gc.audio?.play(7, false);
       } else if (qRound(this.powerup.yQ8) > H + 16) {
         this.powerup.active = false;
@@ -1101,7 +1100,6 @@ export class ArcadeMinigame {
         e.inPlace = false;
         e.diving = false;
       }
-      this.comboQ8 = Math.min(2048, this.comboQ8 + 256);
       this.phase = 2;
       this.stateTimerMs = 0;
     }
@@ -1112,11 +1110,12 @@ export class ArcadeMinigame {
       if (this.boss.alive === 0) {
         this.bossFlashStep++;
         this.stateTimerMs += dtMs;
-        if (this.stateTimerMs >= 1100) {
-          this.boss.alive = 1;
-          this.boss.hp = 35;
-          this.score += 1000;
-          this.comboQ8 = Math.min(2048, this.comboQ8 + 256);
+        // Boss explosion lasts 3500 ms, then the round ends (f.java:8672-8678, c.java:4623-4625)
+        if (this.stateTimerMs >= 3500) {
+          this.boss.active = false;
+          this.phase = 4;
+          this.stateTimerMs = 0;
+          return;
         }
       } else {
         if (this._moveToward(this.boss, dtMs)) {
@@ -1143,7 +1142,7 @@ export class ArcadeMinigame {
       b.yQ8 += Math.trunc(((dtMs << 8) / b.durMs) * b.vyQ8) >> 8;
       const by = qRound(b.yQ8);
       if (by < -16 || by > H + 16) {
-        if (b.fromPlayer) this.comboQ8 = Math.max(256, this.comboQ8 - 64);
+        if (b.fromPlayer) this.comboQ8 = 256; // f.java:8584-8586, c.java:1885-1886
         this.bullets.splice(i, 1);
         continue;
       }
@@ -1154,9 +1153,9 @@ export class ArcadeMinigame {
           if (e.active && e.alive === 1 && this._hit(e, 11, 9, b, 4, 6)) {
             e.alive = 0;
             e.deathTimerMs = 280;
-            const pts = ENEMY_SCORE[e.colorIdx & 3] * Math.max(1, qRound(this.comboQ8));
-            this.score += pts;
-            this.comboQ8 = Math.min(2048, this.comboQ8 + 64);
+            // f.java:8621-8623, m.java:2-3
+            this.score += 5 * qRound(this.comboQ8);
+            this.comboQ8 = Math.min(1024, this.comboQ8 + 32);
             if (!this.powerup.active && this.powerupMs <= 0 && this.rng.nextRange(0, 7) === 0) {
               this.powerup = { active: true, xQ8: e.xQ8, yQ8: e.yQ8 };
             }
@@ -1170,6 +1169,7 @@ export class ArcadeMinigame {
           this.score += 50;
           if (this.boss.hp <= 0) {
             this.boss.alive = 0;
+            this.score += 700; // f.java:8654
             this.stateTimerMs = 0;
             gc.audio?.play(7, false);
           }
@@ -1190,6 +1190,18 @@ export class ArcadeMinigame {
 
   _hurtPlayer(gc) {
     this.player.alive = 0;
+    this.extraLives--; // cq-- immediately on hit (f.java:8597)
+    if (this.extraLives < 0) {
+      // Last life lost: go straight to game over (f.java:8604-8608)
+      this.extraLives = 0;
+      this.playerRespawning = false;
+      this.phase = 4;
+      this.stateTimerMs = 0;
+      this.comboQ8 = 256;
+      this.powerupMs = 0;
+      gc.audio?.play(5, false);
+      return;
+    }
     this.playerRespawning = true;
     this.stateTimerMs = 0;
     this.comboQ8 = 256;
