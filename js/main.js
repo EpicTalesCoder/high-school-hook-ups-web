@@ -857,7 +857,9 @@ function installNarrativeHosts() {
       if (id >= 0) {
         gc.save.achievementsMask = (gc.save.achievementsMask | (1 << id)) >>> 0;
         gc.saveGame(false);
-        gc.showToast(packs.getString(1224 + (id << 1)) || "Achievement Unlocked!", 2200);
+        const title = packs.getString(1224 + (id << 1)) || "Achievement Unlocked!";
+        const desc = packs.getString(1225 + (id << 1)) || "";
+        gc.showToast(desc ? title + "\n" + desc : title, 3200);
       }
     },
     collectPickup: (id) => {
@@ -1210,12 +1212,15 @@ function renderFrame() {
   if (runtimeOverlays.toastMs > 0 && runtimeOverlays.toastText) {
     // f.java:6742-6753 H() — black then 1052784 bar at y=49/50, font a[1] pal 4 at y=60.
     // No invented panel at (50,14); star-bar at y=14 stays clear.
-    const eW = 20;
+    const lines = String(runtimeOverlays.toastText).split("\n");
+    const eW = 18 + lines.length * 14;
     ctx.fillStyle = "#000000";
     ctx.fillRect(0, 49, 400, eW + 2);
     ctx.fillStyle = "#101070";
     ctx.fillRect(0, 50, 400, eW);
-    gc.sprites?.font1?.drawString?.(ctx, runtimeOverlays.toastText, 200, 60, 4, 6);
+    lines.forEach((line, i) => {
+      gc.sprites?.font1?.drawString?.(ctx, line, 200, 60 + i * 14, 4, 6);
+    });
   }
 
   if (runtimeOverlays.fadeAlpha > 0) {
@@ -1282,3 +1287,4 @@ bootstrap().catch((err) => {
     loadingBannerEl.textContent = "Failed to load game assets: " + (err?.message || err);
   }
 });
+

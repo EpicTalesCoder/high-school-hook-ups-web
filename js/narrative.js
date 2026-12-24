@@ -1768,11 +1768,18 @@ export class ScriptVm {
         for (const d of doors) {
           if (d.isPrimary !== 1 && d.c?.[8] !== 1) continue;
           const dst = d.dstRoomQ ?? d.targetRoom ?? d.c?.[3];
-          if (dst === targetQ || (targetQ === 2 && dst === 1)) exact = d;
-          else if (dst === 5) campus = d;
-          else any = d;
+          if (dst === targetQ || (targetQ === 2 && dst === 1)) {
+            exact = d;
+            break; // take first exact match
+          } else if (dst === 5 && !campus) {
+            campus = d;
+          } else if (!any) {
+            any = d;
+          }
         }
-        const chosen = exact || campus || any;
+        // Prefer exact target room. Only fall back to campus (room 5) if no exact door exists.
+        // Do not prefer campus over a real destination door.
+        const chosen = exact || (targetQ === 5 ? campus : null) || any;
         if (chosen) {
           const w = chosen.widthPx ?? chosen.w ?? chosen.c?.[1] ?? 0;
           const hh = chosen.heightPx ?? chosen.h ?? chosen.c?.[2] ?? 0;
@@ -2806,7 +2813,7 @@ export class DialogUi {
     const mm = gc?.world?.player?.c?.[1] ?? (g === 0 ? 12 : 11);
     const pal = charPaletteForOutfit(arch, mm);
     const body = gc?.sprites?.charBody?.(arch);
-    drawAnimSafe(body, ctx, 40, this.boxAFrame % getAnimLenSafe(body, 40), 200, 150, pal, 0, mm);
+    drawAnimSafe(body, ctx, 0, this.boxAFrame % getAnimLenSafe(body, 0), 200, 150, pal, 0, mm); // idle pose instead of bump/wall anim 40
 
     const heading = (gc?.packs?.getString(171) || "LEVEL UP!").toUpperCase();
     fontDraw(font3, ctx, heading, 200, 50, 1, 3);
@@ -3055,3 +3062,4 @@ export class NarrativeEngine {
     this.dialog.draw(ctx, gc);
   }
 }
+
