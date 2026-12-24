@@ -3795,9 +3795,10 @@ export class WorldEngine {
       }
     }
 
-    // Java f.java:11595-11639 draws interaction prompts from pack_7[46]
-    // (touch36), not ui9 frame 228. Keep them in the final foreground pass
-    // so the prompt cannot be hidden by a canopy/roof overlay.
+    // Interaction prompts stay in the final foreground pass so a canopy
+    // cannot hide them. NPC type 4 uses a[29] (h wrapping a[36]/touch36)
+    // anim 11 at (z, A-73); props 16/17/26 use a[36] frames 33-36
+    // (f.java:12102-12108, 12376-12431).
     if (b === 1 && foregroundOnly === true && gc?.state?.subState === 0) {
       let target = null;
       for (let slot = INTERACT_SLOT_CAP - 1; slot >= 0; slot--) {
@@ -3811,20 +3812,27 @@ export class WorldEngine {
       if (target && touch36) {
         const sx = Math.round(target.screenX);
         const sy = Math.round(target.screenY);
-        const spr = target.type === 4 ? this.charSprites[target.spriteIdx] : this.propSprites[target.spriteIdx];
-        let box = null;
-        if (target.type === 4 || target.type === 17) {
-          box = animFrameScreenBox(spr, target.bodyAnim, target.bodyFrame, sx, sy, target.type === 4 ? target.c[1] : -1);
-        } else if (target.type === 16) {
-          box = frameScreenBox(spr, target.c[0], sx, sy - target.c[4], -1);
-        } else if (target.type === 26) {
-          const frame = typeof spr?.getAnimFrame === "function" ? spr.getAnimFrame(target.bodyAnim, target.bodyFrame)?.frameIdx : target.c[0];
-          box = frameScreenBox(spr, frame ?? target.c[0], sx, sy - target.c[5], -1);
-        }
-        if (box) {
-          const blink = ((gc.state.nowMs || 0) & 256) !== 0;
-          drawSpriteFrame(ctx, touch36, blink ? 35 : 36, sx, box[1], 0, 0);
-          drawSpriteFrame(ctx, touch36, blink ? 33 : 34, sx, box[3], 0, 0);
+        const blink = ((gc.state.nowMs || 0) & 256) !== 0;
+        if (target.type === 4) {
+          if (target.c[9] !== 6) {
+            const yOff = (target.bodyAnim === 63 || target.bodyAnim === 64) ? 60 : 73;
+            drawSpriteAnimFrame(ctx, touch36, 11, blink ? 1 : 0, sx, sy - yOff, 0, 0);
+          }
+        } else {
+          const spr = this.propSprites[target.spriteIdx];
+          let box = null;
+          if (target.type === 17) {
+            box = animFrameScreenBox(spr, target.bodyAnim, target.bodyFrame, sx, sy, -1);
+          } else if (target.type === 16) {
+            box = frameScreenBox(spr, target.c[0], sx, sy - target.c[4], -1);
+          } else if (target.type === 26) {
+            const frame = typeof spr?.getAnimFrame === "function" ? spr.getAnimFrame(target.bodyAnim, target.bodyFrame)?.frameIdx : target.c[0];
+            box = frameScreenBox(spr, frame ?? target.c[0], sx, sy - target.c[5], -1);
+          }
+          if (box) {
+            drawSpriteFrame(ctx, touch36, blink ? 35 : 36, sx, box[1], 0, 0);
+            drawSpriteFrame(ctx, touch36, blink ? 33 : 34, sx, box[3], 0, 0);
+          }
         }
       }
     }
