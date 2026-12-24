@@ -3871,6 +3871,38 @@ export class WorldEngine {
         ctx.font = "9px sans-serif";
         ctx.fillStyle = "#ffffff";
         ctx.fillText("Lớp Tiếng Trung ↑ Tầng 2", x + w / 2, y + h + 12);
+        // Wayfinding signs so players coming from north/east find the SOUTH door:
+        // the entrance is on the bottom wall of the building, not the roof side.
+        const sign = (sx, sy, label, arrow) => {
+          ctx.fillStyle = "#6b4226";
+          ctx.fillRect(sx - 3, sy - 4, 6, 24);
+          ctx.fillStyle = "#8a5a2b";
+          ctx.fillRect(sx - 62, sy - 26, 124, 22);
+          ctx.strokeStyle = "#f4e3b2";
+          ctx.strokeRect(sx - 62, sy - 26, 124, 22);
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 10px sans-serif";
+          ctx.fillText(label, sx, sy - 11);
+          ctx.font = "bold 12px sans-serif";
+          ctx.fillText(arrow, sx, sy + 26);
+        };
+        // East approach: go south past the east wall, then west along the south wall.
+        sign(b.x1 * 16 + 52 - camX, b.y1 * 16 - 44 - camY, "TOÀ NGOẠI NGỮ", "↓");
+        // West approach: go east along the south wall to the door.
+        sign(b.x0 * 16 - 8 - camX, b.y1 * 16 + 34 - camY, "LỐI VÀO →", "→");
+        // Pulsing marker directly above the entrance door (door centre x, south wall).
+        const bob = Math.sin((gc?.nowMs ?? performance.now()) / 280) * 3;
+        const mx = dx + 16;
+        const my = dy - 44 + bob;
+        ctx.fillStyle = "#ffd23f";
+        ctx.beginPath();
+        ctx.moveTo(mx - 11, my);
+        ctx.lineTo(mx + 11, my);
+        ctx.lineTo(mx, my + 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = "#7a4a00";
+        ctx.stroke();
         ctx.textAlign = "left";
       }
     } else if (classroomOnly && this.roomQ === 2) {
