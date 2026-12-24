@@ -926,7 +926,8 @@ export class ArcadeMinigame {
       }
       return;
     }
-    if (inp.startP) {
+    // Start advances the Java/GBA tutorial prompt; during gameplay it pauses.
+    if (inp.startP && this.phase !== 1) {
       this.paused = true;
       this.pauseExitSelected = false;
       gc.audio?.play(10, false);
@@ -956,7 +957,7 @@ export class ArcadeMinigame {
 
     if (this.phase === 1) {
       this.stateTimerMs += dtMs;
-      if (inp.aP || inp.pointerJustDown) {
+      if (inp.aP || inp.startP || inp.pointerJustDown) {
         gc.audio?.play(11, false);
         this.phase = 2;
         this.stateTimerMs = 0;
