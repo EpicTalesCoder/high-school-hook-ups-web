@@ -1896,6 +1896,13 @@ export class DialogUi {
     this.choiceCursor = 0;
     this.choiceScroll = 0;
     this.choiceRects = [];
+    // Pixel-based Q&A choice scroll state matching f.java:10164-10246, 10306-10325, 10474-10574 (er, eu, ew, aj, eE)
+    this.choiceScrollY = 140;
+    this.choiceScrollTargetY = 140;
+    this.choiceScrollLerpMs = 0;
+    this.choiceScrollEnabled = false;
+    this.choiceTotalH = 0;
+    this.choiceItemHeights = [];
 
     this.convEntryId = 0;
     this.convPhase = 0; // eB: 0=speech, 1=enter choice, 2=choices, 3=step
@@ -2265,28 +2272,57 @@ export class DialogUi {
       this.convNodePrepared = false;
       this.choiceCursor = 0;
       this.choiceScroll = 0;
+      this.choiceScrollY = 140;
+      this.choiceScrollTargetY = 140;
+      this.choiceScrollLerpMs = 0;
+      this.choiceScrollEnabled = false;
       this.convSpeechTimerMs = 0;
     } else if (this.convPhase === 2) {
       this.convSpeechTimerMs = Math.min(400, this.convSpeechTimerMs + dtMs);
       const count = this.choiceOrder.length;
       let pickedChoice = false;
-      if (inp.upP && this.choiceCursor > 0) {
-        this.choiceCursor--;
-        dia.previewChoice(this.choiceOrder[this.choiceCursor]);
-        if (this.choiceCursor < this.choiceScroll) this.choiceScroll = this.choiceCursor;
-      } else if (inp.downP && this.choiceCursor + 1 < count) {
-        this.choiceCursor++;
-        dia.previewChoice(this.choiceOrder[this.choiceCursor]);
-        if (this.choiceCursor >= this.choiceScroll + 3) this.choiceScroll = this.choiceCursor - 2;
+      const stepUp = () => {
+        if (this.choiceCursor > 0) {
+          this.choiceCursor--;
+          dia.previewChoice(this.choiceOrder[this.choiceCursor]);
+          if (this.choiceScrollEnabled) {
+            const h = this.choiceItemHeights[this.choiceCursor] ?? 11;
+            this.choiceScrollTargetY += h + 6;
+            this.choiceScrollLerpMs = 0;
+            if (this.choiceScrollTargetY > 140) this.choiceScrollTargetY = 140;
+          }
+        }
+      };
+      const stepDown = () => {
+        if (this.choiceCursor + 1 < count) {
+          const prevH = this.choiceItemHeights[this.choiceCursor] ?? 11;
+          this.choiceCursor++;
+          dia.previewChoice(this.choiceOrder[this.choiceCursor]);
+          if (this.choiceScrollEnabled) {
+            this.choiceScrollTargetY -= prevH + 6;
+            this.choiceScrollLerpMs = 0;
+            if (this.choiceScrollTargetY + this.choiceTotalH < 215) {
+              this.choiceScrollTargetY = 215 - this.choiceTotalH;
+            }
+          }
+        } else if (this.choiceScrollEnabled && this.choiceScrollTargetY + this.choiceTotalH > 215) {
+          this.choiceScrollTargetY = 215 - this.choiceTotalH;
+          this.choiceScrollLerpMs = 0;
+        }
+      };
+      if (inp.upP) {
+        stepUp();
+      } else if (inp.downP) {
+        stepDown();
       } else if (inp.leftP || inp.bP) {
         this.convPhase = 3;
       } else if (tapConfirm) {
         if (ptInRect(px, py, this.backBtnRect)) {
           this.convPhase = 3;
-        } else if (this.choiceScroll > 0 && ptInRect(px, py, this.scrollUpRect)) {
-          this.choiceScroll--;
-        } else if (this.choiceScroll + 3 < count && ptInRect(px, py, this.scrollDownRect)) {
-          this.choiceScroll++;
+        } else if (this.choiceScrollEnabled && this.choiceScrollY < 135 && ptInRect(px, py, this.scrollUpRect)) {
+          stepUp();
+        } else if (this.choiceScrollEnabled && this.choiceScrollTargetY + this.choiceTotalH > 215 && ptInRect(px, py, this.scrollDownRect)) {
+          stepDown();
         } else {
           for (let i = 0; i < this.choiceRects.length; i++) {
             const cr = this.choiceRects[i];
@@ -2299,6 +2335,17 @@ export class DialogUi {
               break;
             }
           }
+        }
+      }
+
+      // Smooth pixel scroll interpolation (f.java:10234-10246)
+      if (this.choiceScrollEnabled && this.choiceScrollY !== this.choiceScrollTargetY) {
+        this.choiceScrollLerpMs = Math.min(1000, this.choiceScrollLerpMs + dtMs);
+        const dir = this.choiceScrollTargetY - this.choiceScrollY < 0 ? -1 : 1;
+        const delta = Math.trunc(((this.choiceScrollLerpMs << 8) / 1000) * (this.choiceScrollTargetY - this.choiceScrollY)) >> 8;
+        this.choiceScrollY += delta !== 0 ? delta : dir;
+        if (dir !== (this.choiceScrollTargetY - this.choiceScrollY < 0 ? -1 : 1)) {
+          this.choiceScrollY = this.choiceScrollTargetY;
         }
       }
 
@@ -2352,6 +2399,7 @@ export class DialogUi {
             this.choiceOrder[i] = tmp;
           }
         }
+        this._measureConvChoices(gc);
         if (this.choiceOrder.length > 0) {
           dia.previewChoice(this.choiceOrder[this.choiceCursor] ?? 0);
         }
@@ -2608,44 +2656,79 @@ export class DialogUi {
       }
     } else if (this.convPhase === 2) {
       const count = this.choiceOrder.length;
-      const overflow = count > 3;
       this.choiceRects = [];
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, 135, 400, 80);
       ctx.clip();
-      let y = 140;
+      let y = Math.round(this.choiceScrollY);
       const lh = Math.max(10, fontLineH(font1, 11));
-      for (let row = 0; row < 3 && this.choiceScroll + row < count; row++) {
-        const idx = this.choiceScroll + row;
+      for (let idx = 0; idx < count; idx++) {
         const origIdx = this.choiceOrder[idx];
         const raw = gc?.packs?.getString(this.choiceStrIds[origIdx]) || "";
         const txt = expandRichText(raw, gc?.state?.playerGender ?? 0, gc?.state?.playerName || "Lena", gc?.narrative?.script?.vars, gc?.packs, true);
-        const wlines = fontWrap(font1, txt, 300).slice(0, 2);
-        const itemH = Math.max(18, wlines.length * lh + 4);
-        this.choiceRects.push({ x: 25, y: y - 2, w: 335, h: itemH + 2, idx });
+        const wlines = fontWrap(font1, txt, 300);
+        const itemH = Math.max(lh, wlines.length * lh);
         if (idx === this.choiceCursor) {
           ctx.fillStyle = "#86d6ff";
-          ctx.fillRect(25, y - 3, 335, itemH + 2);
+          ctx.fillRect(25, y - 3, 335, itemH + 5);
         }
         drawFrameSafe(ui9, ctx, idx === this.choiceCursor ? 10 : 11, 30, y + 5, 0, 0);
         for (let k = 0; k < wlines.length; k++) {
           fontDraw(font1, ctx, wlines[k], 40, y + k * lh, 0, 0);
         }
+        // Clipped hit rect j[idx] inside [135..215] (f.java:10506-10528)
+        const top = Math.max(135, y);
+        const bot = Math.min(215, y + itemH);
+        if (bot > top) {
+          this.choiceRects.push({ x: 25, y: top, w: 335, h: bot - top, idx });
+        }
         y += itemH + 6;
       }
       ctx.restore();
 
-      // Scroll/confirm arrows: a[9] = touch36 (/7[46]) anim 39 (f.java:2762, 10544-10592), tf 3 (up), 0 (down), 4 (confirm)
-      if (overflow) {
-        if (this.choiceScroll > 0) drawAnimSafe(touch36, ctx, 39, 0, 200, 128, 0, 3);
-        if (this.choiceScroll + 3 < count) drawAnimSafe(touch36, ctx, 39, 0, 200, 227, 0, 0);
+      // Scroll dividers & arrows matching f.java:10535-10592 (aj, er < 135, var0 - 6 > 215)
+      if (this.choiceScrollEnabled) {
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(27, 134, 323, 1); // x=27..349 at y=134 (f.java:10536)
+        ctx.fillRect(27, 215, 323, 1); // x=27..349 at y=215 (f.java:10537)
+        if (this.choiceScrollY < 135) drawAnimSafe(touch36, ctx, 39, 0, 200, 128, 0, 3);
+        if (y - 6 > 215) drawAnimSafe(touch36, ctx, 39, 0, 200, 227, 0, 0);
       }
       drawAnimSafe(touch36, ctx, 39, 0, 15, 175, 0, 4);
       if (this.convSpeechTimerMs >= 200 && (nowMs & 256) !== 0) {
         fontDraw(font1, ctx, gc?.packs?.getString(44) || "SELECT", 200, 222, 0, 3);
       }
     }
+  }
+
+  _measureConvChoices(gc) {
+    const font1 = gc?.sprites?.font1 || gc?.sprites?.font2;
+    const lh = Math.max(10, fontLineH(font1, 11));
+    const count = this.choiceOrder.length;
+    this.choiceItemHeights = [];
+    let totalH = 0;
+    for (let idx = 0; idx < count; idx++) {
+      const origIdx = this.choiceOrder[idx];
+      const raw = gc?.packs?.getString(this.choiceStrIds[origIdx]) || "";
+      const txt = expandRichText(raw, gc?.state?.playerGender ?? 0, gc?.state?.playerName || "Lena", gc?.narrative?.script?.vars, gc?.packs, true);
+      const wlines = fontWrap(font1, txt, 300);
+      const h = Math.max(lh, wlines.length * lh);
+      this.choiceItemHeights.push(h);
+      totalH += h + (idx < count - 1 ? 6 : 0);
+    }
+    this.choiceTotalH = totalH;
+    if (140 + totalH > 215) {
+      this.choiceScrollEnabled = true;
+      this.choiceScrollY = 140;
+      this.choiceScrollTargetY = 140;
+    } else {
+      this.choiceScrollEnabled = false;
+      const centered = 140 + ((75 - totalH) >> 1);
+      this.choiceScrollY = centered;
+      this.choiceScrollTargetY = centered;
+    }
+    this.choiceScrollLerpMs = 0;
   }
 
   drawConvResult(ctx, gc) {

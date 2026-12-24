@@ -767,6 +767,8 @@ export class ArcadeMinigame {
     this.waypointIdx = 0;
     this.retrySelected = true;
     this.isReplay = false;
+    this.paused = false;
+    this.pauseExitSelected = false;
     this.playerRespawning = false;
     this.player = null;
     this.boss = null;
@@ -802,6 +804,8 @@ export class ArcadeMinigame {
     this.bossState = 0;
     this.waypointIdx = 0;
     this.retrySelected = true;
+    this.paused = false;
+    this.pauseExitSelected = false;
     this.playerRespawning = false;
     this.colOpen.fill(false);
     this.bullets = [];
@@ -903,8 +907,33 @@ export class ArcadeMinigame {
   }
 
   update(gc, dtMs) {
-    this.animMs += dtMs;
     const inp = gc.input;
+
+    // Pause / Exit confirmation matching f.java:2526-2530, 20517-20563 (STR 74/39/6/7)
+    if (this.paused) {
+      if (inp.startP || inp.bP) {
+        this.paused = false;
+        gc.audio?.play(10, false);
+        return;
+      }
+      if (inp.leftP || inp.upP) { this.pauseExitSelected = true; gc.audio?.play(10, false); }
+      if (inp.rightP || inp.downP) { this.pauseExitSelected = false; gc.audio?.play(10, false); }
+      if (inp.pointerJustDown) {
+        if (hitRect(inp.pointerX, inp.pointerY, 96, 148, 92, 34)) { this.pauseExitSelected = true; this._confirmPauseExit(gc); }
+        else if (hitRect(inp.pointerX, inp.pointerY, 212, 148, 92, 34)) { this.pauseExitSelected = false; this._confirmPauseExit(gc); }
+      } else if (inp.aP) {
+        this._confirmPauseExit(gc);
+      }
+      return;
+    }
+    if (inp.startP) {
+      this.paused = true;
+      this.pauseExitSelected = false;
+      gc.audio?.play(10, false);
+      return;
+    }
+
+    this.animMs += dtMs;
 
     // Parallax stars update every phase
     for (const s of this.stars) {
@@ -927,7 +956,7 @@ export class ArcadeMinigame {
 
     if (this.phase === 1) {
       this.stateTimerMs += dtMs;
-      if (inp.aP || inp.startP || inp.pointerJustDown) {
+      if (inp.aP || inp.pointerJustDown) {
         gc.audio?.play(11, false);
         this.phase = 2;
         this.stateTimerMs = 0;
@@ -941,7 +970,7 @@ export class ArcadeMinigame {
       if (inp.pointerJustDown) {
         if (hitRect(inp.pointerX, inp.pointerY, 96, 148, 92, 34)) { this.retrySelected = true; this._confirmOver(gc); }
         else if (hitRect(inp.pointerX, inp.pointerY, 212, 148, 92, 34)) { this.retrySelected = false; this._confirmOver(gc); }
-      } else if (inp.aP || inp.startP || inp.bP) {
+      } else if (inp.aP || inp.bP) {
         if (inp.bP) this.retrySelected = false;
         this._confirmOver(gc);
       }
@@ -1211,6 +1240,27 @@ export class ArcadeMinigame {
     gc.audio?.play(12, false);
   }
 
+  _confirmPauseExit(gc) {
+    this.paused = false;
+    if (!this.pauseExitSelected) {
+      gc.audio?.play(10, false);
+      return;
+    }
+    gc.audio?.stopBgm?.();
+    const grade = gradeFromScoreRatio(Math.min(10, Math.floor(this.score / 800)), 10);
+    gc.finishMinigame({
+      id: 1,
+      subState: 21,
+      score: this.score,
+      maxScore: 9999,
+      grade,
+      won: false,
+      rewardXp: 0,
+      unlockAchievementId: -1,
+      quickPlay: this.quickPlay,
+    });
+  }
+
   _confirmOver(gc) {
     if (this.retrySelected) {
       gc.audio?.play(11, false);
@@ -1315,31 +1365,42 @@ export class ArcadeMinigame {
       }
     }
 
-    if (this.phase === 4) {
+    if (this.paused) {
+      drawFrame(ui9, ctx, 19, 200, 120);
+      drawText(f3, ctx, safeStr(gc, 74, "EXIT").toUpperCase(), 200, 53, 0, 3);
+      drawWrapped(f2, ctx, safeStr(gc, 39, "Exit Game?"), 200, 82, 175, 0, 17);
+      const yesTxt = safeStr(gc, 6, "YES").toUpperCase();
+      const noTxt = safeStr(gc, 7, "NO").toUpperCase();
+      drawText(f3, ctx, yesTxt, 142, 165, this.pauseExitSelected ? 1 : 0, 3);
+      drawText(f3, ctx, noTxt, 258, 165, !this.pauseExitSelected ? 1 : 0, 3);
+    } else if (this.phase === 4) {
       drawFrame(ui9, ctx, 19, 200, 120);
       drawText(f3, ctx, safeStr(gc, 40, "GAME OVER").toUpperCase(), 200, 53, 0, 3);
       drawWrapped(f2, ctx, safeStr(gc, 99, "PLAY AGAIN?"), 200, 82, 175, 0, 17);
-      const yesTxt = safeStr(gc, 34, "YES").toUpperCase();
-      const noTxt = safeStr(gc, 35, "NO").toUpperCase();
+      // f.java:224, 8708-8713, 13817: H = {6, 7} (YES / NO), not G = {34, 35} (ON / OFF)
+      const yesTxt = safeStr(gc, 6, "YES").toUpperCase();
+      const noTxt = safeStr(gc, 7, "NO").toUpperCase();
       drawText(f3, ctx, yesTxt, 142, 165, this.retrySelected ? 1 : 0, 3);
       drawText(f3, ctx, noTxt, 258, 165, !this.retrySelected ? 1 : 0, 3);
     }
 
-    // HUD top & bottom (f.java:13004-13018)
-    drawText(f2, ctx, safeStr(gc, 182, "SCORE"), 10, 5, 4, 20);
-    const scoreTxt = String(this.score);
-    for (let i = 0; i < scoreTxt.length; i++) {
-      const d = scoreTxt.charCodeAt(i) - 48;
-      drawFrame(ui9, ctx, d === 0 ? 92 : d + 82, 10 + i * 8, 20);
-    }
-    drawText(f2, ctx, safeStr(gc, 1708, "LIVES"), 390, 5, 4, 24);
-    for (let i = 0; i < this.extraLives; i++) {
-      if (!drawFrame(mg37, ctx, 11, 340 + i * 16, 26)) {
-        ctx.fillStyle = "#ff4ea6";
-        ctx.fillRect(340 + i * 16, 22, 8, 8);
+    // HUD top & bottom (f.java:13821-13842; skipped when paused i == 12)
+    if (!this.paused) {
+      drawText(f2, ctx, safeStr(gc, 182, "SCORE"), 10, 5, 4, 20);
+      const scoreTxt = String(this.score);
+      for (let i = 0; i < scoreTxt.length; i++) {
+        const d = scoreTxt.charCodeAt(i) - 48;
+        drawFrame(ui9, ctx, d === 0 ? 92 : d + 82, 10 + i * 8, 20);
       }
+      drawText(f2, ctx, safeStr(gc, 1708, "LIVES"), 390, 5, 4, 24);
+      for (let i = 0; i < this.extraLives; i++) {
+        if (!drawFrame(mg37, ctx, 11, 340 + i * 16, 26)) {
+          ctx.fillStyle = "#ff4ea6";
+          ctx.fillRect(340 + i * 16, 22, 8, 8);
+        }
+      }
+      drawText(f2, ctx, `${safeStr(gc, 181, "MULTI: ")}x${qRound(this.comboQ8)}`, 10, 235, 4, 36);
     }
-    drawText(f2, ctx, `${safeStr(gc, 181, "MULTI: ")}x${qRound(this.comboQ8)}`, 10, 235, 4, 36);
   }
 }
 

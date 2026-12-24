@@ -3771,17 +3771,5 @@ export class WorldEngine {
       }
     }
 
-    // Crisp subtle interact prompt icon above top-priority interactable entity
-    if (b === 1 && foregroundOnly !== false && this.interactSlots.some(Boolean) && gc?.state?.subState === 0) {
-      let top = null;
-      for (let s = INTERACT_SLOT_CAP - 1; s >= 0; s--) {
-        if (this.interactSlots[s]) { top = this.interactSlots[s]; break; }
-      }
-      if (top && !top.hidden && ui9 && top.type !== 56) {
-        const ix = Math.round(top.screenX);
-        const iy = Math.round(top.screenY - (top.type === 4 ? 64 : 34) + Math.sin((gc.state.nowMs || 0) / 180) * 2);
-        drawSpriteFrame(ctx, ui9, 228, ix, iy, 0, 0);
-      }
-    }
   }
 }
