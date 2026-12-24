@@ -8,6 +8,9 @@ import { JavaRandom } from "./pack_loader.js";
 const W = 400;
 const H = 240;
 
+// f.java pause home E when i==12 / bj==0 (ui_menus PAUSE_MENU_IDS)
+const ARCADE_PAUSE_IDS = [96, 69, 70, 61, 74];
+
 const MATH_OPS = ["+", "-", "*", "/"];
 const MATH_RANGE_A = [
   [1, 99],
@@ -768,7 +771,7 @@ export class ArcadeMinigame {
     this.retrySelected = true;
     this.isReplay = false;
     this.paused = false;
-    this.pauseExitSelected = false;
+    this.pauseCursor = 0;
     this.playerRespawning = false;
     this.player = null;
     this.boss = null;
@@ -805,7 +808,7 @@ export class ArcadeMinigame {
     this.waypointIdx = 0;
     this.retrySelected = true;
     this.paused = false;
-    this.pauseExitSelected = false;
+    this.pauseCursor = 0;
     this.playerRespawning = false;
     this.colOpen.fill(false);
     this.bullets = [];
@@ -909,27 +912,35 @@ export class ArcadeMinigame {
   update(gc, dtMs) {
     const inp = gc.input;
 
-    // Pause / Exit confirmation matching f.java:2526-2530, 20517-20563 (STR 74/39/6/7)
+    // Pause is Java i==12 (f.java:2526-2530, 19289-19306), not the o==5 EXIT/YES/NO sheet.
     if (this.paused) {
+      const n = ARCADE_PAUSE_IDS.length;
+      const row = 33;
+      const startY = 125 - (n - 1) * (row >> 1);
       if (inp.startP || inp.bP) {
         this.paused = false;
         gc.audio?.play(10, false);
         return;
       }
-      if (inp.leftP || inp.upP) { this.pauseExitSelected = true; gc.audio?.play(10, false); }
-      if (inp.rightP || inp.downP) { this.pauseExitSelected = false; gc.audio?.play(10, false); }
+      if (inp.upP) { this.pauseCursor = (this.pauseCursor + n - 1) % n; gc.audio?.play(10, false); }
+      if (inp.downP) { this.pauseCursor = (this.pauseCursor + 1) % n; gc.audio?.play(10, false); }
       if (inp.pointerJustDown) {
-        if (hitRect(inp.pointerX, inp.pointerY, 96, 148, 92, 34)) { this.pauseExitSelected = true; this._confirmPauseExit(gc); }
-        else if (hitRect(inp.pointerX, inp.pointerY, 212, 148, 92, 34)) { this.pauseExitSelected = false; this._confirmPauseExit(gc); }
+        for (let i = 0; i < n; i++) {
+          if (hitRect(inp.pointerX, inp.pointerY, 86, startY + i * row - 16, 228, row)) {
+            this.pauseCursor = i;
+            this._confirmPauseAction(gc);
+            return;
+          }
+        }
       } else if (inp.aP) {
-        this._confirmPauseExit(gc);
+        this._confirmPauseAction(gc);
       }
       return;
     }
     // Start advances the Java/GBA tutorial prompt; during gameplay it pauses.
     if (inp.startP && this.phase !== 1) {
       this.paused = true;
-      this.pauseExitSelected = false;
+      this.pauseCursor = 0;
       gc.audio?.play(10, false);
       return;
     }
@@ -1241,12 +1252,14 @@ export class ArcadeMinigame {
     gc.audio?.play(12, false);
   }
 
-  _confirmPauseExit(gc) {
-    this.paused = false;
-    if (!this.pauseExitSelected) {
+  _confirmPauseAction(gc) {
+    const id = ARCADE_PAUSE_IDS[this.pauseCursor] | 0;
+    if (id !== 74) {
+      this.paused = false;
       gc.audio?.play(10, false);
       return;
     }
+    this.paused = false;
     gc.audio?.stopBgm?.();
     const grade = gradeFromScoreRatio(Math.min(10, Math.floor(this.score / 800)), 10);
     gc.finishMinigame({
@@ -1290,6 +1303,7 @@ export class ArcadeMinigame {
     const mg38 = gc.sprites?.mg38;
     const touch36 = gc.sprites?.touch36;
     const ui9 = gc.sprites?.ui9;
+    const ui11 = gc.sprites?.ui11;
     const f2 = gc.sprites?.font2;
     const f3 = gc.sprites?.font3 || f2;
     const nowMs = gc.state.nowMs || 0;
@@ -1367,13 +1381,21 @@ export class ArcadeMinigame {
     }
 
     if (this.paused) {
-      drawFrame(ui9, ctx, 19, 200, 120);
-      drawText(f3, ctx, safeStr(gc, 74, "EXIT").toUpperCase(), 200, 53, 0, 3);
-      drawWrapped(f2, ctx, safeStr(gc, 39, "Exit Game?"), 200, 82, 175, 0, 17);
-      const yesTxt = safeStr(gc, 6, "YES").toUpperCase();
-      const noTxt = safeStr(gc, 7, "NO").toUpperCase();
-      drawText(f3, ctx, yesTxt, 142, 165, this.pauseExitSelected ? 1 : 0, 3);
-      drawText(f3, ctx, noTxt, 258, 165, !this.pauseExitSelected ? 1 : 0, 3);
+      // f.java:19289-19306 i==12: black fill + a[9] frame 215+(bj<<1); bj==0 list at y=125.
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, W, H);
+      const bj = 0;
+      drawFrame(ui9, ctx, 215 + (bj << 1), 200, 120);
+      const n = ARCADE_PAUSE_IDS.length;
+      const row = 33;
+      let y = 125 - (n - 1) * (row >> 1);
+      for (let i = 0; i < n; i++) {
+        drawFrame(ui11, ctx, 8, 200, y);
+        if (i === this.pauseCursor) drawFrame(ui11, ctx, 9, 200, y);
+        const label = (safeStr(gc, ARCADE_PAUSE_IDS[i], "") || `M ${ARCADE_PAUSE_IDS[i]}`).toUpperCase();
+        drawText(f2, ctx, label, 200, y, 6, 3);
+        y += row;
+      }
     } else if (this.phase === 4) {
       drawFrame(ui9, ctx, 19, 200, 120);
       drawText(f3, ctx, safeStr(gc, 40, "GAME OVER").toUpperCase(), 200, 53, 0, 3);
