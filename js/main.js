@@ -1194,11 +1194,14 @@ function renderFrame() {
   }
 
   if (runtimeOverlays.toastMs > 0 && runtimeOverlays.toastText) {
-    ctx.fillStyle = "rgba(22,16,44,0.88)";
-    ctx.fillRect(50, 14, 300, 26);
-    ctx.strokeStyle = "#ffd152";
-    ctx.strokeRect(50.5, 14.5, 299, 25);
-    gc.sprites?.font2?.drawString?.(ctx, runtimeOverlays.toastText, 200, 27, 0, 3);
+    // f.java:6742-6753 H() — black then 1052784 bar at y=49/50, font a[1] pal 4 at y=60.
+    // No invented panel at (50,14); star-bar at y=14 stays clear.
+    const eW = 20;
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 49, 400, eW + 2);
+    ctx.fillStyle = "#101070";
+    ctx.fillRect(0, 50, 400, eW);
+    gc.sprites?.font1?.drawString?.(ctx, runtimeOverlays.toastText, 200, 60, 4, 6);
   }
 
   if (runtimeOverlays.fadeAlpha > 0) {
