@@ -3681,10 +3681,6 @@ export class WorldEngine {
           if (spr) {
             const mm = e.c[1];
             const pal = charPaletteForOutfit(e.spriteIdx, mm);
-            ctx.fillStyle = "rgba(0,0,0,0.22)";
-            ctx.beginPath();
-            ctx.ellipse(sx, sy - 2, 10, 4, 0, 0, Math.PI * 2);
-            ctx.fill();
             paintActorOccluded(
               ctx, occluderRects, pass2, spr, e.bodyAnim, e.bodyFrame, sx, sy, pal, mm, 15, false,
               gc?.tilemap, this.camera.camX, this.camera.camY, this.buckets[1],
@@ -3712,10 +3708,6 @@ export class WorldEngine {
           const spr = this.charSprites[arch];
           if (spr) {
             const pal = charPaletteForOutfit(arch, mm);
-            ctx.fillStyle = "rgba(0,0,0,0.26)";
-            ctx.beginPath();
-            ctx.ellipse(sx, sy - 2, 11, 4, 0, 0, Math.PI * 2);
-            ctx.fill();
             paintActorOccluded(
               ctx, occluderRects, pass2, spr, e.bodyAnim, e.bodyFrame, sx, sy, pal, mm, 21, true,
               gc?.tilemap, this.camera.camX, this.camera.camY, this.buckets[1],
