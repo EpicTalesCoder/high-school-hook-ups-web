@@ -122,6 +122,7 @@ window.addEventListener("blur", () => {
 });
 
 canvas.addEventListener("pointerdown", (e) => {
+  if (!e.isPrimary) return;
   e.preventDefault();
   audio.unlock();
   canvas.focus();
@@ -133,18 +134,22 @@ canvas.addEventListener("pointerdown", (e) => {
 });
 
 window.addEventListener("pointermove", (e) => {
-  if (!input.pointerDown) return;
+  if (!e.isPrimary || !input.pointerDown) return;
   const pt = mapCanvasPoint(e);
   input.pointerX = pt.x;
   input.pointerY = pt.y;
 });
 
-window.addEventListener("pointerup", () => {
+function releaseCanvasPointer(e) {
+  if (e && !e.isPrimary) return;
   if (input.pointerDown) {
     input.pointerDown = 0;
     pendingPointerUp = true;
   }
-});
+}
+
+window.addEventListener("pointerup", releaseCanvasPointer);
+window.addEventListener("pointercancel", releaseCanvasPointer);
 
 // Wire on-screen mobile buttons
 for (const btn of document.querySelectorAll("[data-key]")) {

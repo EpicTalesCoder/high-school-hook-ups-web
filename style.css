@@ -147,7 +147,7 @@ html, body {
   image-rendering: crisp-edges;
   outline: none;
   cursor: pointer;
-  touch-action: none;
+  touch-action: manipulation;
 }
 
 .overlay-msg {
