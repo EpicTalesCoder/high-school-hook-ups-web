@@ -3,7 +3,7 @@
 // - F=21 Arcade Space Shooter (MinigameArcade.cpp + f.java:12873-13020 + c.java:466-502, 2081-2146)
 // - F=22 Basketball Free-Throw Challenge (MinigameBasketball.cpp + f.java:7111-7277, 8500-8645, 13051-13350)
 
-import { JavaRandom } from "./pack_loader.js";
+import { JavaRandom } from "./pack_loader.js?v=__BUILD_VERSION__";
 
 const W = 400;
 const H = 240;

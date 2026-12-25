@@ -97,6 +97,8 @@ assertPlayTimePersistence();
 
 const PORT = Number(process.env.SMOKE_PORT || 8765);
 const BASE = `http://127.0.0.1:${PORT}/`;
+const siteRoot = process.env.SMOKE_ROOT || new URL("..", import.meta.url).pathname;
+const expectDeployVersion = process.env.SMOKE_EXPECT_DEPLOY_VERSION === "1";
 const artifactDir = process.env.SMOKE_ARTIFACT_DIR || `/tmp/high-school-hook-ups-smoke-${process.pid}`;
 await import("node:fs/promises").then(({ mkdir }) => mkdir(artifactDir, { recursive: true }));
 const screenshotPath = (name) => `${artifactDir}/${name}`;
@@ -116,7 +118,7 @@ async function portOpen() {
 async function ensureServer() {
   if (await portOpen()) return null;
   const child = spawn("python3", ["-m", "http.server", String(PORT), "--bind", "127.0.0.1"], {
-    cwd: new URL("..", import.meta.url).pathname,
+    cwd: siteRoot,
     stdio: "ignore",
   });
   for (let i = 0; i < 40; i++) {
@@ -135,6 +137,14 @@ const server = await ensureServer();
 const errors = [];
 const browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-gpu"] });
 const page = await browser.newPage({ viewport: { width: 900, height: 700 } });
+const assetRequests = [];
+page.on("request", (request) => {
+  const url = new URL(request.url());
+  if (url.origin === BASE.slice(0, -1) &&
+      (url.pathname === "/style.css" || url.pathname.startsWith("/js/") || url.pathname.startsWith("/assets/"))) {
+    assetRequests.push(url);
+  }
+});
 page.on("console", (msg) => {
   if (msg.type() === "error") errors.push(msg.text());
 });
@@ -211,6 +221,42 @@ try {
   await page.evaluate(() => localStorage.clear());
   await page.reload({ waitUntil: "networkidle" });
   await page.waitForFunction(() => window.gc && window.gc.sprites, { timeout: 30000 });
+
+  const entryVersionChecks = await page.evaluate(() => {
+    const entry = document.querySelector('script[data-huhs-entry="main"]');
+    const stylesheet = document.querySelector('link[rel="stylesheet"]');
+    const entryVersion = new URL(entry.src).searchParams.get("v");
+    const stylesheetVersion = new URL(stylesheet.href).searchParams.get("v");
+    return {
+      entryVersion,
+      stylesheetVersion,
+      sameEntryVersion: !!entryVersion && entryVersion === stylesheetVersion,
+      placeholderFree: !document.documentElement.outerHTML.includes("__BUILD_VERSION__"),
+    };
+  });
+  const networkVersions = assetRequests.map((url) => url.searchParams.get("v"));
+  const networkVersionChecks = {
+    requestCount: networkVersions.length,
+    missingVersion: networkVersions.filter((version) => !version).length,
+    versions: [...new Set(networkVersions)],
+  };
+  const sourceCheckoutVersion = entryVersionChecks.entryVersion === "__BUILD_VERSION__";
+  const sourceNetworkVersionsOk = sourceCheckoutVersion && networkVersions.every((version) =>
+    version === null || version === "__BUILD_VERSION__"
+  );
+  const deployedNetworkVersionsOk = !sourceCheckoutVersion &&
+    networkVersionChecks.missingVersion === 0 &&
+    networkVersionChecks.versions.length === 1 &&
+    networkVersionChecks.versions[0] === entryVersionChecks.entryVersion;
+  if (
+    !entryVersionChecks.sameEntryVersion ||
+    (!sourceCheckoutVersion && !entryVersionChecks.placeholderFree) ||
+    (expectDeployVersion && sourceCheckoutVersion) ||
+    networkVersionChecks.requestCount === 0 ||
+    (!sourceNetworkVersionsOk && !deployedNetworkVersionsOk)
+  ) {
+    fail(`entry/network cache version wrong: ${JSON.stringify({ entryVersionChecks, networkVersionChecks })}`);
+  }
 
   const canvasTouchChecks = await page.evaluate(() => {
     const canvas = document.getElementById("screen");
@@ -561,7 +607,7 @@ try {
           const x1 = m.a * (dx + dw) + m.c * (dy + dh) + m.e;
           const y1 = m.b * (dx + dw) + m.d * (dy + dh) + m.f;
           spy.draws.push({
-            file: src.split("/assets/custom/")[1],
+            file: new URL(src).pathname.split("/assets/custom/")[1],
             x: Math.round(Math.min(x0, x1)),
             y: Math.round(Math.min(y0, y1)),
             w: Math.round(Math.abs(x1 - x0)),
@@ -648,8 +694,8 @@ try {
       campusChecks.doorTrigger.y !== FL_BUILDING_TILES.doorTy * 16) {
     fail(`FL door trigger wrong: ${JSON.stringify(campusChecks.doorTrigger)}`);
   }
-  const flDoorApproaches = await page.evaluate(async (b) => {
-    const { Pathfinder } = await import("/js/world.js");
+  const flDoorApproaches = await page.evaluate(async ({ b, version }) => {
+    const { Pathfinder } = await import(`/js/world.js?v=${encodeURIComponent(version)}`);
     const w = window.gc.world;
     const gc = window.gc;
     const approaches = [
@@ -689,7 +735,7 @@ try {
       }
     }
     return routeChecks;
-  }, FL_BUILDING_TILES);
+  }, { b: FL_BUILDING_TILES, version: entryVersionChecks.entryVersion });
   if (flDoorApproaches.some((route) =>
     !route.walkable || route.pathLen <= 0 || !route.pathWalkable || !route.reachesEndpoints
   )) {

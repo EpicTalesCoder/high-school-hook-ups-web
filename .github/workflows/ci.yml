@@ -36,8 +36,14 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
+      - name: Stage versioned smoke site
+        run: |
+          mkdir -p _smoke_site
+          cp index.html style.css .nojekyll _smoke_site/
+          cp -r assets js _smoke_site/
+          find _smoke_site -type f \( -name '*.html' -o -name '*.js' \) -exec sed -i "s/__BUILD_VERSION__/${GITHUB_SHA}/g" {} +
       - name: Run smoke test
-        run: node tests/smoke.mjs
+        run: SMOKE_ROOT="$PWD/_smoke_site" SMOKE_EXPECT_DEPLOY_VERSION=1 node tests/smoke.mjs
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -57,6 +63,7 @@ jobs:
           mkdir -p _site
           cp index.html style.css .nojekyll _site/
           cp -r assets js _site/
+          find _site -type f \( -name '*.html' -o -name '*.js' \) -exec sed -i "s/__BUILD_VERSION__/${GITHUB_SHA}/g" {} +
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
