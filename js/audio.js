@@ -10,6 +10,10 @@ export const TRACK_FORMATS = Object.freeze({
   3: ["mp3", "wav"],
   4: ["mp3", "wav"],
   8: ["mp3", "wav"],
+  1: ["mp3", "wav"],
+  14: ["mp3", "wav"],
+  15: ["mp3", "wav"],
+  16: ["mp3", "wav"],
 });
 export const UPGRADED_MP3_GAIN = 0.42;
 
