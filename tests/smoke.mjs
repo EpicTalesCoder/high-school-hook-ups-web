@@ -428,7 +428,8 @@ try {
         const img = g?.sprites?.[item.spriteKey];
         const dx = item.x - w.camera.camX;
         const dy = item.y - w.camera.camY;
-        if (img?.complete && img.naturalWidth === item.w && img.naturalHeight === item.h &&
+        if (img?.complete && img.naturalWidth === (item.sourceW ?? item.w) &&
+            img.naturalHeight === (item.sourceH ?? item.h) &&
             dx + item.w > 0 && dx < 400 && dy + item.h > 0 && dy < 240) {
           spy.order.push(item.id);
         }
@@ -631,6 +632,13 @@ try {
   if (!busStopDraw || busStopDraw.x !== busProp.x - busStopDraw.camX || busStopDraw.y !== busProp.y - busStopDraw.camY ||
       busStopDraw.w !== busProp.w || busStopDraw.h !== busProp.h) {
     fail(`bus-stop.png draw mismatch: ${JSON.stringify(busStopDraw)}`);
+  }
+  if (CAMPUS_GATE_GUARD.w !== 24 || CAMPUS_GATE_GUARD.h !== 48 ||
+      CAMPUS_GATE_GUARD.sourceW !== 16 || CAMPUS_GATE_GUARD.sourceH !== 32 ||
+      CAMPUS_GATE_GUARD.y + CAMPUS_GATE_GUARD.h !== CAMPUS_GATE_GUARD.sortY ||
+      CAMPUS_GATE_GUARD.x + CAMPUS_GATE_GUARD.w / 2 !== 1112 ||
+      JSON.stringify(CAMPUS_GATE_GUARD.solidTiles) !== JSON.stringify([[69, 73]])) {
+    fail(`gate guard scale/placement/collision wrong: ${JSON.stringify(CAMPUS_GATE_GUARD)}`);
   }
   if (!guardDraw || guardDraw.x !== CAMPUS_GATE_GUARD.x - guardDraw.camX || guardDraw.y !== CAMPUS_GATE_GUARD.y - guardDraw.camY ||
       guardDraw.w !== CAMPUS_GATE_GUARD.w || guardDraw.h !== CAMPUS_GATE_GUARD.h) {
