@@ -212,6 +212,44 @@ try {
   await page.reload({ waitUntil: "networkidle" });
   await page.waitForFunction(() => window.gc && window.gc.sprites, { timeout: 30000 });
 
+  const canvasTouchChecks = await page.evaluate(() => {
+    const canvas = document.getElementById("screen");
+    const touchAction = getComputedStyle(canvas).touchAction;
+    const initialDown = window.gc.input.pointerDown;
+    const pointerDown = new PointerEvent("pointerdown", {
+      bubbles: true,
+      cancelable: true,
+      clientX: 200,
+      clientY: 120,
+      isPrimary: true,
+      pointerId: 1,
+      pointerType: "touch",
+    });
+    canvas.dispatchEvent(pointerDown);
+    const tapStarted = window.gc.input.pointerDown === 1;
+    window.dispatchEvent(new PointerEvent("pointercancel", {
+      bubbles: true,
+      cancelable: true,
+      isPrimary: true,
+      pointerId: 1,
+      pointerType: "touch",
+    }));
+    return {
+      touchAction,
+      initialDown,
+      tapStarted,
+      releasedAfterCancel: window.gc.input.pointerDown === 0,
+    };
+  });
+  if (
+    canvasTouchChecks.touchAction !== "manipulation" ||
+    canvasTouchChecks.initialDown !== 0 ||
+    !canvasTouchChecks.tapStarted ||
+    !canvasTouchChecks.releasedAfterCancel
+  ) {
+    fail(`canvas touch handling wrong: ${JSON.stringify(canvasTouchChecks)}`);
+  }
+
   // Splash -> loading -> sound prompt -> title
   for (let i = 0; i < 40; i++) {
     const st = await state();
