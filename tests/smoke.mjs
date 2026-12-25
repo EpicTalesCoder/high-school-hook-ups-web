@@ -217,6 +217,81 @@ async function waitForState(pred, msg, timeout = 8000) {
 }
 
 try {
+  const statusPage = await browser.newPage();
+  let releaseManifest;
+  let releaseRemainingPacks;
+  const manifestGate = new Promise((resolve) => { releaseManifest = resolve; });
+  const packGate = new Promise((resolve) => { releaseRemainingPacks = resolve; });
+  await statusPage.route((url) => url.pathname === "/assets/bin/manifest.json", async (route) => {
+    await manifestGate;
+    await route.continue();
+  });
+  await statusPage.route((url) => /^\/assets\/bin\/pack_.*\.bin$/.test(url.pathname) &&
+    !url.pathname.endsWith("pack_01.bin"), async (route) => {
+    await packGate;
+    await route.continue();
+  });
+  await statusPage.addInitScript(() => {
+    const observer = new MutationObserver(() => {
+      const banner = document.getElementById("loadingBanner");
+      if (banner && banner.textContent.startsWith("Loading binary packs")) {
+        window.__initialLoadingStatus = {
+          role: banner.getAttribute("role"),
+          live: banner.getAttribute("aria-live"),
+          atomic: banner.getAttribute("aria-atomic"),
+          text: banner.textContent,
+          visible: getComputedStyle(banner).display !== "none",
+        };
+        observer.disconnect();
+      }
+    });
+    observer.observe(document, { childList: true, subtree: true });
+  });
+  await statusPage.goto(BASE, { waitUntil: "domcontentloaded", timeout: 60000 });
+  await statusPage.waitForFunction(() => window.__initialLoadingStatus, { timeout: 5000 });
+  const initialLoadingStatus = await statusPage.evaluate(() => window.__initialLoadingStatus);
+  if (initialLoadingStatus.role !== "status" || initialLoadingStatus.live !== "polite" ||
+      initialLoadingStatus.atomic !== "true" || !initialLoadingStatus.visible ||
+      !initialLoadingStatus.text.startsWith("Loading binary packs")) {
+    fail(`loading status semantics wrong at startup: ${JSON.stringify(initialLoadingStatus)}`);
+  }
+
+  releaseManifest();
+  await statusPage.waitForFunction(() => {
+    const banner = document.getElementById("loadingBanner");
+    return banner?.textContent.startsWith("Loading assets (") && getComputedStyle(banner).display !== "none";
+  }, { timeout: 30000 });
+  const progressStatus = await statusPage.locator("#loadingBanner").evaluate((banner) => ({
+    role: banner.getAttribute("role"),
+    live: banner.getAttribute("aria-live"),
+    text: banner.textContent,
+  }));
+  if (progressStatus.role !== "status" || progressStatus.live !== "polite" ||
+      !/^Loading assets \(\d+\/\d+\)\.\.\.$/.test(progressStatus.text)) {
+    fail(`loading progress status wrong: ${JSON.stringify(progressStatus)}`);
+  }
+  releaseRemainingPacks();
+  await statusPage.waitForFunction(() => {
+    const banner = document.getElementById("loadingBanner");
+    return banner?.textContent === "Game ready." && banner.classList.contains("sr-only") &&
+      getComputedStyle(banner).display !== "none" && getComputedStyle(banner).width === "1px";
+  }, { timeout: 30000 });
+  await statusPage.close();
+
+  const failurePage = await browser.newPage();
+  await failurePage.route((url) => url.pathname === "/assets/bin/manifest.json", (route) =>
+    route.fulfill({ status: 503, contentType: "text/plain", body: "Unavailable" })
+  );
+  await failurePage.goto(BASE, { waitUntil: "domcontentloaded", timeout: 60000 });
+  await failurePage.waitForFunction(() => {
+    const banner = document.getElementById("loadingBanner");
+    return banner?.textContent.startsWith("Failed to load game assets:") &&
+      banner.getAttribute("role") === "status" &&
+      banner.getAttribute("aria-live") === "polite" &&
+      getComputedStyle(banner).display !== "none";
+  }, { timeout: 30000 });
+  await failurePage.close();
+
   await page.goto(BASE, { waitUntil: "networkidle", timeout: 60000 });
   await page.evaluate(() => localStorage.clear());
   await page.reload({ waitUntil: "networkidle" });
