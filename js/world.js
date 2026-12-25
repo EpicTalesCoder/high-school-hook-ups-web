@@ -1207,6 +1207,7 @@ export function createDefaultSave() {
     playerName: "Lena",
     huhsod: null, // { actors: [...], triggers: [...] }
     chineseProgress: { bestScore: 0, stars: 0, plays: 0 }, // Lớp Tiếng Trung (Toà Ngoại Ngữ 2F)
+    playTimeMs: 0,
   };
 }
 
@@ -1229,6 +1230,9 @@ export class SaveManager {
       if (!merged.chineseProgress || typeof merged.chineseProgress !== "object") {
         merged.chineseProgress = { bestScore: 0, stars: 0, plays: 0 };
       }
+      merged.playTimeMs = Number.isFinite(parsed.playTimeMs) && parsed.playTimeMs >= 0
+        ? parsed.playTimeMs
+        : 0;
       merged.maxChapterUnlocked = merged.highestChapter;
       return merged;
     } catch {
@@ -1246,6 +1250,7 @@ export class SaveManager {
         current.tipsOff = !!save.tipsOff;
         current.audioAnimSetting = save.audioAnimSetting | 0;
         current.hasSavedGame = !!save.hasSavedGame;
+        current.playTimeMs = Number.isFinite(save.playTimeMs) && save.playTimeMs >= 0 ? save.playTimeMs : current.playTimeMs;
         globalThis.localStorage?.setItem(SAVE_STORAGE_KEY, JSON.stringify(current));
         return true;
       }
@@ -1259,14 +1264,28 @@ export class SaveManager {
     }
   }
 
+  static persistPlayTime(save) {
+    try {
+      if (!Number.isFinite(save?.playTimeMs) || save.playTimeMs < 0) return false;
+      const current = SaveManager.load();
+      current.playTimeMs = Math.max(current.playTimeMs, save.playTimeMs);
+      globalThis.localStorage?.setItem(SAVE_STORAGE_KEY, JSON.stringify(current));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   static reset(saveObj) {
     const keepSound = saveObj ? !!saveObj.soundOn : true;
     const keepVib = saveObj ? !!saveObj.vibrationOn : true;
     const keepTips = saveObj ? !!saveObj.tipsOff : false;
+    const keepPlayTimeMs = saveObj?.playTimeMs ?? 0;
     const fresh = createDefaultSave();
     fresh.soundOn = keepSound;
     fresh.vibrationOn = keepVib;
     fresh.tipsOff = keepTips;
+    fresh.playTimeMs = Number.isFinite(keepPlayTimeMs) && keepPlayTimeMs >= 0 ? keepPlayTimeMs : 0;
     SaveManager.persist(fresh, true);
     return fresh;
   }
