@@ -3421,10 +3421,9 @@ export class WorldEngine {
       // Custom Chinese teacher (Lớp Tiếng Trung, Toà Ngoại Ngữ 2F): opens the lesson event.
       if (target.customChineseTeacher) {
         if (gc?.chineseClass?.start?.(gc)) {
-          gc.showToast?.("Cô Lan: Chào em! Vào học Tiếng Trung nhé — 你好!", 2200);
           return true;
         }
-        gc?.showToast?.("Cô Lan đang bận — hãy quay lại sau nhé!", 1800);
+        gc?.showToast?.("Teacher Lan is busy right now!", 1800);
         gc?.audio?.play(11, false);
         return true;
       }

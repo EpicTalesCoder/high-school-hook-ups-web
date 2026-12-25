@@ -448,26 +448,75 @@ try {
   await page.waitForTimeout(450);
   await press("Enter", 250);
   st = await waitForState((x) => x.cn?.active, "talking to Chinese teacher did not start the lesson");
-  await page.screenshot({ path: screenshotPath("chinese_03_lesson_intro.png") });
-  // Intro pages (3) then quiz: answer every question correctly via getCorrectIndex.
-  for (let i = 0; i < 3; i++) await press("Enter", 200);
+  await page.locator("#screen").screenshot({ path: screenshotPath("chinese_03_lesson_intro.png") });
+  // Advance to vocab page (page 2 of 3) inside native NPC dialog UI and capture.
+  await press("Enter", 200);
+  await page.locator("#screen").screenshot({ path: screenshotPath("chinese_03b_vocab_dialog.png") });
+  // Advance past remaining 2 intro pages into native QuizMinigame UI.
+  await press("Enter", 200);
+  await press("Enter", 200);
   st = await waitForState((x) => x.cn?.phase === "quiz", "lesson did not reach quiz phase");
+  await page.waitForTimeout(120);
+  await page.locator("#screen").screenshot({ path: screenshotPath("chinese_04_quiz.png") });
+
+  // Verify all 4 answer hitboxes fit strictly inside 400x240 without overlapping each other or footer.
+  const quizLayout = await page.evaluate(() => {
+    const c = window.gc.chineseClass;
+    const rects = (c.optionRects || []).map((r) => ({ ...r }));
+    const sprites = window.gc.sprites || {};
+    return {
+      rects,
+      hasMg34: !!sprites.mg34,
+      hasUi9: !!sprites.ui9,
+      hasTouch36: !!sprites.touch36,
+      hasTeacherPortrait: !!sprites.portrait?.(3),
+      hasPlayerPortrait: !!sprites.portrait?.((window.gc.state.playerGender || 0) === 0 ? 7 : 0),
+    };
+  });
+  if (!quizLayout.hasMg34 || !quizLayout.hasUi9 || !quizLayout.hasTouch36 || !quizLayout.hasTeacherPortrait || !quizLayout.hasPlayerPortrait) {
+    fail(`native quiz/dialog sprites missing: ${JSON.stringify(quizLayout)}`);
+  }
+  if (quizLayout.rects.length !== 4) {
+    fail(`expected 4 answer optionRects, got ${JSON.stringify(quizLayout.rects)}`);
+  }
+  for (let i = 0; i < quizLayout.rects.length; i++) {
+    const r = quizLayout.rects[i];
+    if (r.x < 0 || r.y < 0 || r.x + r.w > 400 || r.y + r.h > 212) {
+      fail(`optionRect[${i}] out of safe bounds (footer clearance y<=212): ${JSON.stringify(r)}`);
+    }
+    if (i > 0 && r.y < quizLayout.rects[i - 1].y + quizLayout.rects[i - 1].h) {
+      fail(`optionRect[${i}] overlaps previous option: ${JSON.stringify(quizLayout.rects)}`);
+    }
+  }
+
   const xpBefore = st.cn.xpTarget;
   for (let qi = 0; qi < 5; qi++) {
-    const correct = await page.evaluate(() => {
+    const pick = await page.evaluate(() => {
       const c = window.gc.chineseClass;
       const idx = c.getCorrectIndex();
-      c.selected = idx;
-      return idx;
+      return { idx, rect: c.optionRects?.[idx] || null };
     });
-    if (correct < 0) fail(`quiz question ${qi} has no correct index`);
-    await press("Enter", 200);
-    await page.waitForTimeout(1250); // feedback (1000ms) -> next question / done
+    if (pick.idx < 0 || !pick.rect) fail(`quiz question ${qi} has no valid correct option`);
+    if (qi === 0) {
+      // Verify mouse/touch click directly on the correct option hitbox.
+      const cx = box.x + ((pick.rect.x + pick.rect.w / 2) / 400) * box.width;
+      const cy = box.y + ((pick.rect.y + pick.rect.h / 2) / 240) * box.height;
+      await page.mouse.click(cx, cy);
+      await page.waitForTimeout(220);
+      await page.locator("#screen").screenshot({ path: screenshotPath("chinese_04b_feedback.png") });
+      await page.waitForTimeout(1050);
+    } else {
+      // Verify keyboard ArrowDown navigation to the correct option + Enter confirm.
+      for (let step = 0; step < pick.idx; step++) await press("ArrowDown", 90);
+      await press("Enter", 200);
+      await page.waitForTimeout(1250); // feedback (1000ms) -> next question / done
+    }
     st = await state();
-    if (qi === 0) await page.screenshot({ path: screenshotPath("chinese_04_quiz.png") });
   }
   st = await waitForState((x) => x.cn?.phase === "done", "lesson did not reach done phase");
   if (st.cn.score !== 5) fail(`expected perfect score 5, got ${st.cn.score}`);
+  await page.waitForTimeout(120);
+  await page.locator("#screen").screenshot({ path: screenshotPath("chinese_05_report.png") });
   await press("Enter", 350);
   st = await waitForState((x) => x.cn && !x.cn.active, "lesson did not close after results");
   st = await state();
