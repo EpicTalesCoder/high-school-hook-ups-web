@@ -164,6 +164,8 @@ export class ChineseClass {
       };
     });
     gc.setSubState?.(1);
+    const bgmId = gc.world?.getRoomBgmTrack?.();
+    if (bgmId >= 0) gc.audio?.play?.(bgmId, true);
     gc.audio?.play?.(11, false);
     return true;
   }
@@ -193,7 +195,7 @@ export class ChineseClass {
     gc.save.chineseProgress.bestScore = Math.max(prev.bestScore, this.score);
     gc.save.chineseProgress.stars = Math.max(prev.stars, stars);
     gc.save.chineseProgress.plays = (prev.plays || 0) + 1;
-    gc.audio?.play?.(this.score >= 3 ? 7 : 5, false);
+    gc.audio?.play?.(this.score >= 3 ? 9 : 12, false);
     gc.saveGame?.(true);
     gc.showToast?.(
       `Tiếng Trung: ${this.score}/${total} câu — ${"★".repeat(stars)}${"☆".repeat(3 - stars)}` +
@@ -210,7 +212,7 @@ export class ChineseClass {
     if (this.lastCorrect) this.score++;
     this.phase = "feedback";
     this.feedbackMs = 1000;
-    gc.audio?.play?.(this.lastCorrect ? 12 : 5, false);
+    gc.audio?.play?.(this.lastCorrect ? 11 : 12, false);
   }
 
   _nextAfterFeedback() {

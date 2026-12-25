@@ -8,6 +8,7 @@ import {
   CAMPUS_GATE_GUARD,
   OUTSIDE_GATE_PROPS,
 } from "../js/world.js";
+import { CUSTOM_BGM_CHINESE_CLASSROOM } from "../js/audio.js";
 
 const PORT = Number(process.env.SMOKE_PORT || 8765);
 const BASE = `http://127.0.0.1:${PORT}/`;
@@ -55,7 +56,7 @@ page.on("console", (msg) => {
 page.on("pageerror", (err) => errors.push(`PAGEERROR: ${err.message}`));
 
 async function state() {
-  return page.evaluate(() => {
+  return page.evaluate((cnBgmId) => {
     const gc = window.gc;
     const n = gc?.narrative;
     const d = n?.dialogUi;
@@ -91,8 +92,17 @@ async function state() {
         xpTarget: gc.world?.reputation?.xpTarget ?? 0,
       } : null,
       inChineseClass: !!gc?.world?.isInChineseClassroom?.(),
+      audio: gc?.audio ? {
+        enabled: gc.audio.isEnabled(),
+        bgmTrack: gc.audio.bgmTrack,
+        bgmLoop: gc.audio.bgmLoop,
+        hasBgmSource: !!gc.audio.bgmSource,
+        bgmGain: gc.audio.bgmGainNode ? gc.audio.bgmGainNode.gain.value : 1,
+        cnBufferDur: gc.audio.getTrackBuffer?.(cnBgmId)?.duration ?? 0,
+        cnBufferCh: gc.audio.getTrackBuffer?.(cnBgmId)?.numberOfChannels ?? 0,
+      } : null,
     };
-  });
+  }, CUSTOM_BGM_CHINESE_CLASSROOM);
 }
 
 async function press(key, wait = 160) {
@@ -389,6 +399,33 @@ try {
   await page.waitForTimeout(300);
   st = await state();
   if (!st.inChineseClass) fail(`expected player inside Chinese classroom, player=${JSON.stringify(st.player)} roomQ=${st.roomQ}`);
+  // Verify custom instrumental Chinese classroom BGM fetches, decodes, and loops cleanly.
+  st = await waitForState(
+    (x) =>
+      x.audio?.bgmTrack === CUSTOM_BGM_CHINESE_CLASSROOM &&
+      x.audio?.bgmLoop &&
+      x.audio?.hasBgmSource &&
+      Math.abs((x.audio?.bgmGain ?? 0) - 0.4) < 0.01 &&
+      x.audio?.cnBufferDur > 30 &&
+      x.audio?.cnBufferCh === 2,
+    "custom Chinese classroom BGM did not decode and start looping",
+  );
+  // Pause/resume and Sound OFF/ON toggle inside Chinese classroom must preserve custom BGM.
+  await page.evaluate(() => {
+    window.gc.transitionTo(12);
+    window.gc.transitionTo(15);
+  });
+  st = await state();
+  if (st.audio?.bgmTrack !== CUSTOM_BGM_CHINESE_CLASSROOM || !st.audio?.hasBgmSource) {
+    fail(`pause/resume broke Chinese classroom BGM: ${JSON.stringify(st.audio)}`);
+  }
+  await page.click("#btnAudio");
+  st = await waitForState((x) => x.audio && !x.audio.enabled && x.audio.bgmTrack === -1 && !x.audio.hasBgmSource, "Sound OFF did not stop Chinese classroom BGM");
+  await page.click("#btnAudio");
+  st = await waitForState(
+    (x) => x.audio?.enabled && x.audio?.bgmTrack === CUSTOM_BGM_CHINESE_CLASSROOM && x.audio?.hasBgmSource,
+    "Sound ON did not resume Chinese classroom BGM",
+  );
   const teacherInfo = await page.evaluate(() => {
     const w = window.gc.world;
     const t = w.actorList.find((e) => e && e.customChineseTeacher);
@@ -439,6 +476,9 @@ try {
   }
   if (!(st.cn.xpTarget > xpBefore)) fail(`lesson XP not awarded: before=${xpBefore} after=${st.cn.xpTarget}`);
   if (st.cn.active) fail("lesson restarted immediately after finishing (stale A press)");
+  if (st.audio?.bgmTrack !== CUSTOM_BGM_CHINESE_CLASSROOM || !st.audio?.hasBgmSource) {
+    fail(`Chinese lesson completion stopped classroom BGM: ${JSON.stringify(st.audio)}`);
+  }
   // Exit classroom via south exit trigger -> back to campus door spawn.
   await page.evaluate(() => {
     const pl = window.gc.world.player;
@@ -450,6 +490,18 @@ try {
   if (!st.player || st.player.x !== FL_DOOR_SPAWN.x || st.player.y !== FL_DOOR_SPAWN.y) {
     fail(`exit spawn wrong: ${JSON.stringify(st.player)}`);
   }
+  st = await waitForState(
+    (x) => x.audio?.bgmTrack === 3 && x.audio?.bgmLoop && x.audio?.bgmGain === 1,
+    "exiting Chinese classroom did not restore campus BGM (track 3)",
+  );
+  // Standard room 2 outside the Chinese classroom must keep original ROOM_BGM[2] (track 2).
+  await page.evaluate(() => {
+    window.gc.loadChapterRoom(11, 2, { spawnX: 535, spawnY: 215, skipEntryController: true });
+  });
+  st = await waitForState(
+    (x) => x.roomQ === 2 && !x.inChineseClass && x.audio?.bgmTrack === 2 && x.audio?.bgmLoop && x.audio?.bgmGain === 1,
+    "standard room 2 outside Chinese classroom did not play original track 2",
+  );
 
   // Launch each minigame from the live controller and confirm it stays up without console errors.
   for (let mg = 0; mg < 7; mg++) {

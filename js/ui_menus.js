@@ -528,7 +528,10 @@ export class UiMenus {
       if (this.optionKind === 1) {
         gc.save.soundOn = on;
         gc.audio?.setEnabled(on);
-        if (on) gc.audio?.play(0, true);
+        if (on) {
+          const bgm = fromPause ? (gc.world?.getRoomBgmTrack?.() ?? 0) : 0;
+          if (bgm >= 0) gc.audio?.play(bgm, true);
+        }
       } else if (this.optionKind === 2) {
         gc.save.vibrationOn = on;
       } else {
