@@ -4028,13 +4028,13 @@ export class WorldEngine {
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       if (e.type === -1) continue;
+      if (e.hidden || !this._isOnScreen(e)) continue;
       if (customItems) {
         const eKey = entitySortKey(e);
         while (customIdx < customItems.length && customItems[customIdx].sortKey <= eKey) {
           this._drawCustomCampusItem(ctx, gc, customItems[customIdx++]);
         }
       }
-      if (e.hidden || !this._isOnScreen(e)) continue;
       const sx = Math.round(e.screenX);
       const sy = Math.round(e.screenY);
 
@@ -4165,12 +4165,6 @@ export class WorldEngine {
           break;
       }
     }
-    if (customSprites) {
-      while (customIdx < customSprites.length) {
-        this._drawCustomCampusSprite(ctx, gc, customSprites[customIdx++]);
-      }
-    }
-
     if (customItems) {
       while (customIdx < customItems.length) {
         this._drawCustomCampusItem(ctx, gc, customItems[customIdx++]);

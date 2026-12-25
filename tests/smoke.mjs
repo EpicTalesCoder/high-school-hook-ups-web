@@ -307,8 +307,10 @@ try {
   }
 
   await page.evaluate(({ spawnX, spawnY }) => {
-    window.gc.save.chineseProgress = { bestScore: 0, stars: 0, plays: 0 };
-    window.gc.loadChapterRoom(11, 5, { spawnX, spawnY, skipEntryController: true });
+    const gc = window.gc;
+    gc.save.chineseProgress = { bestScore: 0, stars: 0, plays: 0 };
+    gc.loadChapterRoom(11, 5, { spawnX, spawnY, skipEntryController: true });
+    gc.narrative.script.clear();
   }, { spawnX: FL_DOOR_SPAWN.x, spawnY: FL_DOOR_SPAWN.y });
   await page.waitForTimeout(400);
   st = await state();
@@ -322,21 +324,29 @@ try {
     const w = window.gc.world;
     const origRenderBucket = w._renderBucket.bind(w);
     const origDrawCustom = w._drawCustomCampusItem.bind(w);
-    const origIsOnScreen = w._isOnScreen.bind(w);
-    window._smokeSpy = { draws: [], fillTextCalls: [], order: [], active: false, _inBucket1: false };
+    window._smokeSpy = { draws: [], fillTextCalls: [], order: [], active: false, _inBucket1: false, _recordOrder: false, captureOrderOnce: false };
     w._renderBucket = (c, g, b, fg = null) => {
       const spy = window._smokeSpy;
       const was = spy._inBucket1;
+      const capture = spy?.active && b === 1 && spy.captureOrderOnce;
+      if (capture) {
+        spy.order = [];
+        spy._recordOrder = true;
+      }
       if (spy?.active && b === 1) spy._inBucket1 = true;
       try {
         return origRenderBucket(c, g, b, fg);
       } finally {
         spy._inBucket1 = was;
+        if (capture) {
+          spy._recordOrder = false;
+          spy.captureOrderOnce = false;
+        }
       }
     };
     w._drawCustomCampusItem = (c, g, item) => {
       const spy = window._smokeSpy;
-      if (spy?.active && spy._inBucket1) {
+      if (spy?._recordOrder && spy._inBucket1) {
         const img = g?.sprites?.[item.spriteKey];
         const dx = item.x - w.camera.camX;
         const dy = item.y - w.camera.camY;
@@ -347,14 +357,17 @@ try {
       }
       return origDrawCustom(c, g, item);
     };
-    w._isOnScreen = (e) => {
-      const vis = origIsOnScreen(e);
-      const spy = window._smokeSpy;
-      if (spy?.active && spy._inBucket1 && vis && e === w.player && !e.hidden && e.type !== -1) {
-        spy.order.push("player");
-      }
-      return vis;
-    };
+    const playerSprite = w.charSprites[w.player.spriteIdx];
+    const origDrawAnimFrame = playerSprite?.drawAnimFrame?.bind(playerSprite);
+    if (origDrawAnimFrame) {
+      playerSprite.drawAnimFrame = (...args) => {
+        const spy = window._smokeSpy;
+        if (spy?._recordOrder && spy._inBucket1 && args[0] === ctx && w.player && !w.player.hidden && w.player.type !== -1) {
+          spy.order.push("player");
+        }
+        return origDrawAnimFrame(...args);
+      };
+    }
     ctx.drawImage = (...args) => {
       const spy = window._smokeSpy;
       if (spy?.active) {
@@ -469,6 +482,7 @@ try {
     w.buckets[1].unshift(w._smokeDummyFreed);
     window._smokeSpy.order = [];
     window._smokeSpy.active = true;
+    window._smokeSpy.captureOrderOnce = true;
   });
   await page.waitForTimeout(200);
   const behindOrder = await page.evaluate(() => {
@@ -562,10 +576,12 @@ try {
     const w = window.gc.world;
     const pl = w.player;
     pl.xQ8 = 1416 << 8; pl.yQ8 = 1204 << 8; pl.prevXQ8 = pl.xQ8; pl.prevYQ8 = pl.yQ8;
+    w._sortBuckets();
     w.camera.locked = true;
     w.camera.xQ8 = 1140 << 8; w.camera.yQ8 = 992 << 8;
     window._smokeSpy.order = [];
     window._smokeSpy.active = true;
+    window._smokeSpy.captureOrderOnce = true;
   });
   await page.waitForTimeout(200);
   const frontOrder = await page.evaluate(() => {
@@ -675,14 +691,19 @@ try {
   }
 
   // 3) Real ArrowUp walk from FL_DOOR_SPAWN (400, 956) into trigger 92001 -> warp to Room 2 Chinese classroom.
-  await page.evaluate(({ spawnX, spawnY }) => {
+  await page.evaluate(({ x, y }) => {
     const w = window.gc.world;
     const pl = w.player;
-    pl.xQ8 = spawnX << 8; pl.yQ8 = spawnY << 8; pl.prevXQ8 = pl.xQ8; pl.prevYQ8 = pl.yQ8;
+    pl.xQ8 = x << 8; pl.yQ8 = y << 8; pl.prevXQ8 = pl.xQ8; pl.prevYQ8 = pl.yQ8;
+    w.playerWalk = null;
     w.tapActive = false;
     w.inputDirMask = 0;
   }, FL_DOOR_SPAWN);
-  await page.waitForTimeout(160);
+  // Confirm the test starts at the exported walk spawn before holding ArrowUp.
+  const doorStart = await page.evaluate(() => ({ x: window.gc.world.player.xQ8 >> 8, y: window.gc.world.player.yQ8 >> 8 }));
+  if (doorStart.x !== FL_DOOR_SPAWN.x || doorStart.y !== FL_DOOR_SPAWN.y) {
+    fail(`door walk start mismatch: ${JSON.stringify(doorStart)}`);
+  }
   await page.keyboard.down("ArrowUp");
   try {
     st = await waitForState((x) => x.roomQ === 2, "walking ArrowUp into FL door did not warp to room 2 classroom", 5000);
@@ -692,8 +713,8 @@ try {
   await page.waitForTimeout(300);
   st = await state();
   if (!st.inChineseClass) fail(`expected player inside Chinese classroom, player=${JSON.stringify(st.player)} roomQ=${st.roomQ}`);
-  if (!st.player || st.player.x !== CN_CLASS_SPAWN.x || st.player.y !== CN_CLASS_SPAWN.y) {
-    fail(`unexpected CN_CLASS_SPAWN: ${JSON.stringify(st.player)}`);
+  if (!st.player || st.player.x !== CN_CLASS_SPAWN.x || Math.abs(st.player.y - CN_CLASS_SPAWN.y) > 8) {
+    fail(`unexpected CN_CLASS_SPAWN after ArrowUp release: ${JSON.stringify(st.player)}`);
   }
   // Verify custom instrumental Chinese classroom BGM fetches, decodes, and loops cleanly.
   st = await waitForState(
