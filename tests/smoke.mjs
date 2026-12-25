@@ -4,6 +4,12 @@ import { setTimeout as delay } from "node:timers/promises";
 
 const PORT = Number(process.env.SMOKE_PORT || 8765);
 const BASE = `http://127.0.0.1:${PORT}/`;
+const artifactDir = process.env.SMOKE_ARTIFACT_DIR || `/tmp/high-school-hook-ups-smoke-${process.pid}`;
+await import("node:fs/promises").then(({ mkdir }) => mkdir(artifactDir, { recursive: true }));
+const screenshotPath = (name) => `${artifactDir}/${name}`;
+if (!process.env.SMOKE_ARTIFACT_DIR && artifactDir.startsWith("docs/audit")) {
+  throw new Error("Default smoke artifact directory must not write into tracked docs/audit");
+}
 
 async function portOpen() {
   try {
@@ -267,7 +273,7 @@ try {
   for (const [k, v] of Object.entries(routeSolid)) {
     if (v) fail(`campus route tile unexpectedly solid: ${k} ${JSON.stringify(routeSolid)}`);
   }
-  await page.screenshot({ path: process.env.SMOKE_ARTIFACT_DIR ? `${process.env.SMOKE_ARTIFACT_DIR}/chinese_01_campus_building.png` : "docs/audit/chinese_01_campus_building.png" });
+  await page.screenshot({ path: screenshotPath("chinese_01_campus_building.png") });
   // Step into the door trigger -> warp to Chinese classroom (roomQ 2).
   await page.evaluate(() => {
     const pl = window.gc.world.player;
@@ -285,7 +291,7 @@ try {
   if (!teacherInfo || teacherInfo.hidden || teacherInfo.spriteIdx < 0) {
     fail(`chinese teacher missing/invalid: ${JSON.stringify(teacherInfo)}`);
   }
-  await page.screenshot({ path: process.env.SMOKE_ARTIFACT_DIR ? `${process.env.SMOKE_ARTIFACT_DIR}/chinese_02_classroom.png` : "docs/audit/chinese_02_classroom.png" });
+  await page.screenshot({ path: screenshotPath("chinese_02_classroom.png") });
   // Dismiss any entry dialog, stand south of the teacher in the aisle, interact (A).
   for (let i = 0; i < 20; i++) {
     st = await state();
@@ -299,7 +305,7 @@ try {
   await page.waitForTimeout(450);
   await press("Enter", 250);
   st = await waitForState((x) => x.cn?.active, "talking to Chinese teacher did not start the lesson");
-  await page.screenshot({ path: process.env.SMOKE_ARTIFACT_DIR ? `${process.env.SMOKE_ARTIFACT_DIR}/chinese_03_lesson_intro.png` : "docs/audit/chinese_03_lesson_intro.png" });
+  await page.screenshot({ path: screenshotPath("chinese_03_lesson_intro.png") });
   // Intro pages (3) then quiz: answer every question correctly via getCorrectIndex.
   for (let i = 0; i < 3; i++) await press("Enter", 200);
   st = await waitForState((x) => x.cn?.phase === "quiz", "lesson did not reach quiz phase");
@@ -315,7 +321,7 @@ try {
     await press("Enter", 200);
     await page.waitForTimeout(1250); // feedback (1000ms) -> next question / done
     st = await state();
-    if (qi === 0) await page.screenshot({ path: process.env.SMOKE_ARTIFACT_DIR ? `${process.env.SMOKE_ARTIFACT_DIR}/chinese_04_quiz.png` : "docs/audit/chinese_04_quiz.png" });
+    if (qi === 0) await page.screenshot({ path: screenshotPath("chinese_04_quiz.png") });
   }
   st = await waitForState((x) => x.cn?.phase === "done", "lesson did not reach done phase");
   if (st.cn.score !== 5) fail(`expected perfect score 5, got ${st.cn.score}`);
