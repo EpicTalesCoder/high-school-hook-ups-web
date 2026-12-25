@@ -103,6 +103,8 @@ export const CN_CLASS_TILES = { x0: 3, y0: 7, x1: 16, y1: 15, aisleX0: 8, aisleX
 export const CN_TEACHER_ID = 91001;
 export const FL_DOOR_TRIGGER_ID = 92001;
 export const CN_EXIT_TRIGGER_ID = 92002;
+export const CAMPUS_GATE_GUARD = { x: 7 * 16, y: 67 * 16, w: 16, h: 32 };
+const CAMPUS_GUARD_IMAGE_SIZE = { w: 16, h: 32 };
 export const CN_CLASS_SPAWN = { x: 144, y: 248 };       // inside classroom, north of exit trigger
 export const FL_DOOR_SPAWN = { x: 400, y: 1376 };       // back on campus, south of door trigger
 
@@ -1513,6 +1515,8 @@ export class WorldEngine {
 
     this.propSprites = new Array(21).fill(null);
     this.charSprites = new Array(7).fill(null);
+    this.campusGateGuard = CAMPUS_GATE_GUARD;
+    this._guardImageLoaded = false;
     this.portraitSprites = new Array(14).fill(null);
     this.collectibleCaps = DEFAULT_COLLECTIBLE_CAPS;
     this._assetsBound = false;
@@ -3815,8 +3819,20 @@ export class WorldEngine {
     // World particles (f.ad())
     this.particles.render(ctx, gc, gc?.state?.subState === 6);
 
-    // Custom FL building on campus drawn after actors so facade stays readable.
-    if (this.roomQ === 5) this._renderChineseContent(ctx, gc, false);
+    // Custom FL building and gate guard on campus drawn after actors.
+    if (this.roomQ === 5) {
+      this._renderChineseContent(ctx, gc, false);
+      const guardX = CAMPUS_GATE_GUARD.x - this.camera.camX;
+      const guardY = CAMPUS_GATE_GUARD.y - this.camera.camY;
+      const guard = gc?.sprites?.gateGuard;
+      if (guard?.complete && guard.naturalWidth === CAMPUS_GUARD_IMAGE_SIZE.w && guard.naturalHeight === CAMPUS_GUARD_IMAGE_SIZE.h &&
+          guardX + CAMPUS_GUARD_IMAGE_SIZE.w > 0 && guardX < SRC_WIDTH &&
+          guardY + CAMPUS_GUARD_IMAGE_SIZE.h > 0 && guardY < SRC_HEIGHT) {
+        this._guardImageLoaded = true;
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(guard, guardX, guardY, CAMPUS_GUARD_IMAGE_SIZE.w, CAMPUS_GUARD_IMAGE_SIZE.h);
+      }
+    }
   }
 
   _renderChineseContent(ctx, gc, classroomOnly = false) {
