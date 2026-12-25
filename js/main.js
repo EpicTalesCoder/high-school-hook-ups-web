@@ -1254,7 +1254,8 @@ function renderFrame() {
       return font.wrapText(line, 380).map((wrapped) => wrapped.text);
     });
     const lineStep = 14;
-    const eW = 18 + lines.length * lineStep;
+    // Reserve one full line-step below the last top-anchored line so multi-line toasts stay inside the bar.
+    const eW = 18 + (lines.length + 1) * lineStep;
     ctx.fillStyle = "#000000";
     ctx.fillRect(0, 49, 400, eW + 2);
     ctx.fillStyle = "#101070";
