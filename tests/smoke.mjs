@@ -371,6 +371,26 @@ try {
     fail(`canvas touch handling wrong: ${JSON.stringify(canvasTouchChecks)}`);
   }
 
+  const mobileButtonPointerChecks = [];
+  for (const check of [
+    { selector: '[data-key="ArrowUp"]', code: "ArrowUp", releaseType: "pointercancel", heldProperty: "up" },
+    { selector: '[data-key="Enter"]', code: "Enter", releaseType: "pointerleave", heldProperty: "a" },
+  ]) {
+    await page.locator(check.selector).dispatchEvent("pointerdown", {
+      pointerId: 2,
+      pointerType: "touch",
+      isPrimary: true,
+    });
+    await page.waitForFunction((property) => window.gc.input[property] === 1, check.heldProperty, { timeout: 2000 });
+    await page.locator(check.selector).dispatchEvent(check.releaseType, {
+      pointerId: 2,
+      pointerType: "touch",
+      isPrimary: true,
+    });
+    await page.waitForFunction((property) => window.gc.input[property] === 0, check.heldProperty, { timeout: 2000 });
+    mobileButtonPointerChecks.push({ code: check.code, releaseType: check.releaseType, released: true });
+  }
+
   // Splash -> loading -> sound prompt -> title
   for (let i = 0; i < 40; i++) {
     const st = await state();
