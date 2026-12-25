@@ -96,11 +96,11 @@ export const MINIGAME_SPAWNS = [
 ];
 
 // --- Custom feature: Toà Ngoại Ngữ (2 tầng, campus) + Lớp Tiếng Trung (phòng 2F, roomQ=2) ---
-// Campus building occupies the west brick plaza at tiles x19..30, y46..58 (collision y47..58);
-// its door (tiles 24..25, row 58) warps into the NW classroom of room 2, with original furniture
-// collisions and the custom chalkboard asset at (102, 22).
-export const FL_BUILDING_TILES = { x0: 19, y0: 47, x1: 30, y1: 58, doorTx: 24, doorTy: 58 };
-export const FL_BUILDING_SPRITE = { x: 304, y: 736, w: 192, h: 208, sortY: 926 };
+// Campus building sits in the west courtyard at tiles x18..27, y46..54;
+// its door (tiles 22..23, row 54) warps into the NW classroom of room 2.
+// The 160x156 sprite leaves a 3-tile east walkway beside the main wing.
+export const FL_BUILDING_TILES = { x0: 18, y0: 46, x1: 27, y1: 54, doorTx: 22, doorTy: 54 };
+export const FL_BUILDING_SPRITE = { x: 18 * 16, y: 728, w: 160, h: 156, sortY: 868 };
 export const CN_CLASS_TILES = { x0: 1, y0: 6, x1: 17, y1: 17, teacherTx: 7, teacherTy: 8 };
 export const CN_CLASS_BOARD = { x: 102, y: 22, w: 100, h: 51 };
 export const CN_TEACHER_ID = 91001;
@@ -142,7 +142,7 @@ export const CAMPUS_SIGNS = [
   },
 ];
 export const CN_CLASS_SPAWN = { x: 224, y: 266 };       // inside classroom, north of door 01 exit trigger
-export const FL_DOOR_SPAWN = { x: 400, y: 956 };        // back on campus, south of FL door trigger
+export const FL_DOOR_SPAWN = { x: 360, y: 900 };        // back on campus, south of FL door trigger
 
 const ROOM5_CUSTOM_SOLID_TILES = new Set(
   [CAMPUS_GATE_GUARD, ...OUTSIDE_GATE_PROPS, ...CAMPUS_SIGNS]

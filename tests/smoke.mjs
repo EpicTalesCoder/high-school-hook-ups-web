@@ -549,7 +549,7 @@ try {
     const pl = w.player;
     pl.xQ8 = spawnX << 8; pl.yQ8 = spawnY << 8; pl.prevXQ8 = pl.xQ8; pl.prevYQ8 = pl.yQ8;
     w.camera.locked = true;
-    w.camera.xQ8 = 220 << 8; w.camera.yQ8 = 732 << 8;
+    w.camera.xQ8 = 168 << 8; w.camera.yQ8 = 690 << 8;
     window._smokeSpy.draws = [];
     window._smokeSpy.fillTextCalls = [];
     window._smokeSpy.order = [];
@@ -582,12 +582,13 @@ try {
     const w = window.gc.world;
     const gc = window.gc;
     return {
-      flWall: w._isSolidTile(20, 50, gc),
-      flWallSouth: w._isSolidTile(24, 57, gc),
+      flWall: w._isSolidTile(b.x0 + 1, b.y0 + 1, gc),
+      flWallSouth: w._isSolidTile(b.doorTx - 1, b.y1, gc),
       flDoorLeft: w._isSolidTile(b.doorTx, b.doorTy, gc),
       flDoorRight: w._isSolidTile(b.doorTx + 1, b.doorTy, gc),
-      flBehindRoof: w._isSolidTile(24, 46, gc),
+      flBehindRoof: w._isSolidTile(b.doorTx, b.y0 - 1, gc),
       oldOutsideFlSpot: w._isSolidTile(10, 76, gc),
+      eastWalkwayClear: !w._isSolidTile(b.x1 + 1, b.y1, gc) && !w._isSolidTile(b.x1 + 2, b.y1, gc) && !w._isSolidTile(b.x1 + 3, b.y1, gc),
       flSignSolid: w._isSolidTile(31, 58, gc),
       gateInsideSignSolid: w._isSolidTile(65, 66, gc) && w._isSolidTile(66, 66, gc),
       gateInsidePathClear: !w._isSolidTile(65, 65, gc) && !w._isSolidTile(66, 65, gc) && !w._isSolidTile(67, 65, gc),
@@ -602,11 +603,59 @@ try {
   if (campusChecks.oldOutsideFlSpot) {
     fail(`Old outside-gate FL building tile (10,76) is still solid: ${JSON.stringify(campusChecks)}`);
   }
-  if (!campusChecks.flSignSolid || !campusChecks.gateInsideSignSolid || !campusChecks.gateInsidePathClear) {
-    fail(`Campus sign solid/path tiles wrong: ${JSON.stringify(campusChecks)}`);
+  if (!campusChecks.eastWalkwayClear || !campusChecks.flSignSolid || !campusChecks.gateInsideSignSolid || !campusChecks.gateInsidePathClear) {
+    fail(`Campus sign/building path tiles wrong: ${JSON.stringify(campusChecks)}`);
   }
-  if (!campusChecks.doorTrigger || campusChecks.doorTrigger.x !== 384 || campusChecks.doorTrigger.y !== 928) {
+  if (!campusChecks.doorTrigger || campusChecks.doorTrigger.x !== FL_BUILDING_TILES.doorTx * 16 ||
+      campusChecks.doorTrigger.y !== FL_BUILDING_TILES.doorTy * 16) {
     fail(`FL door trigger wrong: ${JSON.stringify(campusChecks.doorTrigger)}`);
+  }
+  const flDoorApproaches = await page.evaluate(async (b) => {
+    const { Pathfinder } = await import("/js/world.js");
+    const w = window.gc.world;
+    const gc = window.gc;
+    const approaches = [
+      ["north", b.doorTx, b.y0 - 2],
+      ["west", b.x0 - 4, b.doorTy - 4],
+      ["east", b.x1 + 4, b.doorTy - 4],
+      ["south", b.doorTx, b.y1 + 6],
+    ];
+    const routeChecks = [];
+    const mapW = w._mapWidthTiles(gc);
+    const mapH = w._mapHeightTiles(gc);
+    for (let i = 0; i < approaches.length; i++) {
+      const [name, x, y] = approaches[i];
+      for (let doorOffset = 0; doorOffset < 2; doorOffset++) {
+        const goalX = b.doorTx + doorOffset;
+        const goalY = b.doorTy;
+        const pathfinder = new Pathfinder();
+        pathfinder.configure(mapW, mapH, (tx, ty) => w._isSolidTile(tx, ty, gc));
+        const winX = Math.max(1, Math.min(mapW - 27, Math.min(x, goalX) - 1));
+        const winY = Math.max(1, Math.min(mapH - 17, Math.min(y, goalY) - 1));
+        const pathLen = pathfinder.findPath(x, y, 0, goalX, goalY, winX, winY);
+        const pathWalkable = pathLen > 0 && Array.from(
+          { length: pathLen },
+          (_, index) => !w._isSolidTile(pathfinder.pathTileX(index), pathfinder.pathTileY(index), gc),
+        ).every(Boolean);
+        routeChecks.push({
+          approach: name,
+          tile: [x, y],
+          door: [goalX, goalY],
+          walkable: !w._isSolidTile(x, y, gc),
+          pathLen,
+          pathWalkable,
+          reachesEndpoints: pathLen > 0 &&
+            pathfinder.pathTileX(0) === goalX && pathfinder.pathTileY(0) === goalY &&
+            pathfinder.pathTileX(pathLen - 1) === x && pathfinder.pathTileY(pathLen - 1) === y,
+        });
+      }
+    }
+    return routeChecks;
+  }, FL_BUILDING_TILES);
+  if (flDoorApproaches.some((route) =>
+    !route.walkable || route.pathLen <= 0 || !route.pathWalkable || !route.reachesEndpoints
+  )) {
+    fail(`FL door approach route blocked: ${JSON.stringify(flDoorApproaches)}`);
   }
 
   // Y-sort check 1: player standing behind FL building (y=744 < sortY=926) draws BEFORE flBuilding,
@@ -836,7 +885,7 @@ try {
     fail(`gateInsideSign interact did not face player DOWN toward sign: ${JSON.stringify(gateSignKeyRes)}`);
   }
 
-  // 3) Real ArrowUp walk from FL_DOOR_SPAWN (400, 956) into trigger 92001 -> warp to Room 2 Chinese classroom.
+  // 3) Real ArrowUp walk from FL_DOOR_SPAWN (360, 900) into trigger 92001 -> warp to Room 2 Chinese classroom.
   await page.evaluate(({ x, y }) => {
     const w = window.gc.world;
     const pl = w.player;
