@@ -10,7 +10,9 @@ import {
   CAMPUS_GATE_GUARD,
   OUTSIDE_GATE_PROPS,
   CAMPUS_SIGNS,
+  SaveManager,
 } from "../js/world.js";
+import { formatPlayTime, shouldCountPlayTime } from "../js/playtime.js";
 import { CUSTOM_BGM_CHINESE_CLASSROOM } from "../js/audio.js";
 import { ForeignLanguageQuiz, CHINESE_QUESTIONS } from "../js/chinese_class.js";
 
@@ -53,7 +55,45 @@ function assertChineseQuizEdgeCases() {
   if (xpAwarded !== 0) throw new Error(`xpPerCorrect=0 awarded ${xpAwarded} XP`);
 }
 
+function assertPlayTimePersistence() {
+  const counted = (gameState, subState = 0, minigamePaused = false, hidden = false) =>
+    shouldCountPlayTime({ gameState, subState, minigamePaused, hidden });
+  if (!counted(15) || !counted(30) || counted(12) || counted(15, 27) || counted(30, 0, true) || counted(15, 0, false, true)) {
+    throw new Error("playtime counted a menu, paused minigame, credits, or hidden tab");
+  }
+  if (counted(30, 21, true)) throw new Error("playtime counted a paused arcade minigame");
+  const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const values = new Map();
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      getItem: (key) => values.get(key) ?? null,
+      setItem: (key, value) => values.set(key, String(value)),
+    },
+  });
+  try {
+    const defaults = SaveManager.load();
+    if (defaults.playTimeMs !== 0) throw new Error(`default playtime should be 0, got ${defaults.playTimeMs}`);
+    const tracked = { ...defaults, playTimeMs: 3_661_000 };
+    if (!SaveManager.persistPlayTime(tracked) || SaveManager.load().playTimeMs !== 3_661_000) {
+      throw new Error("playtime did not persist to local save");
+    }
+    if (!SaveManager.persist({ ...tracked, soundOn: false }, false) || SaveManager.load().playTimeMs !== 3_661_000) {
+      throw new Error("options-only save discarded playtime");
+    }
+    const reset = SaveManager.reset(SaveManager.load());
+    if (reset.playTimeMs !== 3_661_000) throw new Error("new-game reset discarded lifetime playtime");
+    if (formatPlayTime(0) !== "PLAYED 0H 00M" || formatPlayTime(3_661_000) !== "PLAYED 1H 01M") {
+      throw new Error(`playtime display formatting wrong: ${formatPlayTime(3_661_000)}`);
+    }
+  } finally {
+    if (originalStorage) Object.defineProperty(globalThis, "localStorage", originalStorage);
+    else delete globalThis.localStorage;
+  }
+}
+
 assertChineseQuizEdgeCases();
+assertPlayTimePersistence();
 
 const PORT = Number(process.env.SMOKE_PORT || 8765);
 const BASE = `http://127.0.0.1:${PORT}/`;
@@ -108,6 +148,7 @@ async function state() {
     return {
       gameState: gc?.state?.gameState,
       subState: gc?.state?.subState,
+      playTimeMs: gc?.save?.playTimeMs ?? 0,
       chapterP: gc?.state?.chapterP,
       roomQ: gc?.state?.roomQ,
       dialogMode: d?.mode ?? 0,
@@ -223,6 +264,25 @@ try {
   if (st.player && st.mapW > 0 && (st.player.x < 0 || st.player.y < 0 || st.player.x >= st.mapW || st.player.y >= st.mapH)) {
     fail(`player spawned off-map at ${st.player.x},${st.player.y} map ${st.mapW}x${st.mapH}`);
   }
+
+  // Playtime advances in the world and freezes in the pause menu.
+  const playtimeBefore = st.playTimeMs;
+  await page.waitForTimeout(240);
+  let playtimeState = await state();
+  if (playtimeState.playTimeMs <= playtimeBefore) {
+    fail(`playtime did not advance in world: before=${playtimeBefore}, after=${playtimeState.playTimeMs}`);
+  }
+  await press("p", 240);
+  playtimeState = await waitForState((x) => x.gameState === 12, "P did not open Pause for playtime check");
+  const pausedPlaytimeMs = playtimeState.playTimeMs;
+  await page.waitForTimeout(280);
+  playtimeState = await state();
+  if (playtimeState.playTimeMs !== pausedPlaytimeMs) {
+    fail(`playtime advanced while paused: before=${pausedPlaytimeMs}, after=${playtimeState.playTimeMs}`);
+  }
+  await page.locator("#screen").screenshot({ path: screenshotPath("playtime_pause.png") });
+  await page.evaluate(() => window.gc.transitionTo(15));
+  await waitForState((x) => x.gameState === 15, "Could not resume world after playtime check");
 
   // Decode every shipped track in Chromium and verify the selected format/gain.
   const trackChecks = await page.evaluate(async () => {

@@ -21,6 +21,7 @@ import { UiMenus, PAUSE_MENU_IDS } from "./ui_menus.js";
 import { MinigamesA } from "./minigames_a.js";
 import { MinigamesB } from "./minigames_b.js";
 import { ChineseClass } from "./chinese_class.js";
+import { shouldCountPlayTime } from "./playtime.js";
 
 const W = 400;
 const H = 240;
@@ -1051,8 +1052,24 @@ btnPauseEl?.addEventListener("click", () => {
 // ---------------------------------------------------------------------------
 // Main Update / Render Loop
 // ---------------------------------------------------------------------------
+let playTimePersistMs = 0;
+const PLAYTIME_PERSIST_INTERVAL_MS = 10_000;
+
 function updateFrame(dtMs) {
   gc.state.nowMs += dtMs;
+  if (shouldCountPlayTime({
+    gameState: gc.state.gameState,
+    subState: gc.state.subState,
+    minigamePaused: runtimeOverlays.minigamePaused || (gc.state.subState === 21 && minigamesA.arcade.paused),
+    hidden: document.hidden,
+  })) {
+    gc.save.playTimeMs = Math.max(0, Number(gc.save.playTimeMs) || 0) + dtMs;
+    playTimePersistMs += dtMs;
+    if (playTimePersistMs >= PLAYTIME_PERSIST_INTERVAL_MS) {
+      SaveManager.persistPlayTime(gc.save);
+      playTimePersistMs %= PLAYTIME_PERSIST_INTERVAL_MS;
+    }
+  }
   sampleInput();
 
   if (runtimeOverlays.toastMs > 0) runtimeOverlays.toastMs = Math.max(0, runtimeOverlays.toastMs - dtMs);
@@ -1307,6 +1324,12 @@ async function bootstrap() {
 
   let last = performance.now();
   let tickAcc = 0;
+  document.addEventListener("visibilitychange", () => {
+    last = performance.now();
+    tickAcc = 0;
+    if (document.hidden) SaveManager.persistPlayTime(gc.save);
+  });
+  window.addEventListener("pagehide", () => SaveManager.persistPlayTime(gc.save));
   function loop(now) {
     tickAcc += Math.max(0, now - last);
     last = now;
