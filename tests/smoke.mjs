@@ -371,6 +371,13 @@ try {
     fail(`canvas touch handling wrong: ${JSON.stringify(canvasTouchChecks)}`);
   }
 
+  await page.evaluate(() => window.dispatchEvent(
+    new KeyboardEvent("keydown", { bubbles: true, code: "ArrowUp", key: "ArrowUp" }),
+  ));
+  await page.waitForFunction(() => window.gc.input.up === 1, { timeout: 2000 });
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await page.waitForFunction(() => window.gc.input.up === 0, { timeout: 2000 });
+
   const mobileButtonPointerChecks = [];
   for (const check of [
     { selector: '[data-key="ArrowUp"]', code: "ArrowUp", releaseType: "pointercancel", heldProperty: "up" },
