@@ -11,6 +11,8 @@ import {
   OUTSIDE_GATE_PROPS,
   CAMPUS_SIGNS,
   SaveManager,
+  SAVE_STORAGE_KEY,
+  SAVE_RECOVERY_STORAGE_KEY,
 } from "../js/world.js";
 import { formatPlayTime, shouldCountPlayTime } from "../js/playtime.js";
 import { CUSTOM_BGM_CHINESE_CLASSROOM } from "../js/audio.js";
@@ -109,6 +111,30 @@ function assertPlayTimePersistence() {
   try {
     const defaults = SaveManager.load();
     if (defaults.playTimeMs !== 0) throw new Error(`default playtime should be 0, got ${defaults.playTimeMs}`);
+    values.set(SAVE_STORAGE_KEY, "");
+    const blankDefaults = SaveManager.load();
+    if (blankDefaults.version !== defaults.version || values.get(SAVE_RECOVERY_STORAGE_KEY) !== "") {
+      throw new Error("empty malformed save was not preserved before loading defaults");
+    }
+    values.delete(SAVE_RECOVERY_STORAGE_KEY);
+    const corruptSave = '{"version":21,"playerName":';
+    values.set(SAVE_STORAGE_KEY, corruptSave);
+    const recoveredDefaults = SaveManager.load();
+    if (recoveredDefaults.version !== defaults.version || recoveredDefaults.playTimeMs !== 0 ||
+        values.get(SAVE_RECOVERY_STORAGE_KEY) !== corruptSave) {
+      throw new Error("malformed save was not preserved byte-for-byte before loading defaults");
+    }
+    values.set(SAVE_STORAGE_KEY, '{"version":21,"playerName":"later corrupt payload"');
+    SaveManager.load();
+    if (values.get(SAVE_RECOVERY_STORAGE_KEY) !== corruptSave) {
+      throw new Error("later malformed save overwrote the first recovery copy");
+    }
+    values.set(SAVE_STORAGE_KEY, "");
+    const laterBlankDefaults = SaveManager.load();
+    if (laterBlankDefaults.version !== defaults.version || values.get(SAVE_RECOVERY_STORAGE_KEY) !== corruptSave) {
+      throw new Error("empty save should load defaults without overwriting the first recovery copy");
+    }
+    values.delete(SAVE_STORAGE_KEY);
     const tracked = { ...defaults, playTimeMs: 3_661_000 };
     if (!SaveManager.persistPlayTime(tracked) || SaveManager.load().playTimeMs !== 3_661_000) {
       throw new Error("playtime did not persist to local save");

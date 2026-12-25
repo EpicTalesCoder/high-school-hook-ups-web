@@ -20,6 +20,7 @@ export const SRC_HEIGHT = 240;
 export const TILE_SIZE = 16;
 export const SAVE_VERSION = 21;
 export const SAVE_STORAGE_KEY = "HUHS_WEB_SAVE_V1";
+export const SAVE_RECOVERY_STORAGE_KEY = `${SAVE_STORAGE_KEY}_CORRUPT_RECOVERY`;
 export const PLAYABLE_CHAR_COUNT = 2; // Lena=0, Ben=1
 
 export const NUDGE_STEP_Q8 = 512;       // n.a = 2 px Q8
@@ -1211,12 +1212,31 @@ export function createDefaultSave() {
   };
 }
 
+function preserveCorruptSave(raw) {
+  if (typeof raw !== "string") return;
+  try {
+    const storage = globalThis.localStorage;
+    if (storage?.getItem(SAVE_RECOVERY_STORAGE_KEY) == null) {
+      storage?.setItem(SAVE_RECOVERY_STORAGE_KEY, raw);
+    }
+  } catch {
+    // Recovery is best-effort when storage is unavailable or full.
+  }
+}
+
 export class SaveManager {
   static load() {
+    let raw;
     try {
-      const raw = globalThis.localStorage?.getItem(SAVE_STORAGE_KEY);
-      if (!raw) return createDefaultSave();
-      const parsed = JSON.parse(raw);
+      raw = globalThis.localStorage?.getItem(SAVE_STORAGE_KEY);
+      if (raw == null) return createDefaultSave();
+      let parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        preserveCorruptSave(raw);
+        return createDefaultSave();
+      }
       if (!parsed || parsed.version !== SAVE_VERSION) return createDefaultSave();
       const def = createDefaultSave();
       const gender = parsed.gender | 0;
@@ -1236,6 +1256,7 @@ export class SaveManager {
       merged.maxChapterUnlocked = merged.highestChapter;
       return merged;
     } catch {
+      preserveCorruptSave(raw);
       return createDefaultSave();
     }
   }
