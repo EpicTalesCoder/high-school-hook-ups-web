@@ -1,7 +1,7 @@
 // Exact 1:1 port of Gameloft i.java (BSprite 0x05DF, 55-slot Module Mapping, BitmapFont)
 // and h.java:4-220 (AnimCursor). Zero external deps; works in both browser Canvas and Node tests.
 
-import { LeReader } from './pack_loader.js';
+import { LeReader } from './pack_loader.js?v=__BUILD_VERSION__';
 
 export const BSPRITE_MAGIC = 0x05DF;
 export const MAX_MM_SLOTS = 55;

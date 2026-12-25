@@ -4,8 +4,8 @@
 // - DialogUi: F=1 Dialog, F=7 Conversation, F=8 ConvResult, F=9 LevelUp, F=5 CloseupOverlay
 //   using real /7[21,41,44,46], /PORTRAITS[0..13]+/13..26, /CHARACTERS, and /3[1..3] BitmapFonts.
 
-import { LeReader, divQ8, roundQ8 } from "./pack_loader.js";
-import { charPaletteForOutfit } from "./world.js";
+import { LeReader, divQ8, roundQ8 } from "./pack_loader.js?v=__BUILD_VERSION__";
+import { charPaletteForOutfit } from "./world.js?v=__BUILD_VERSION__";
 
 const TAG_OP = 0x40000000;
 const TAG_HOST_CALL = 0x60000000;

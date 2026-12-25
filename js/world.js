@@ -9,8 +9,8 @@ import {
   roundQ8,
   mulQ8,
   divQ8,
-} from "./pack_loader.js";
-import { CUSTOM_BGM_CHINESE_CLASSROOM } from "./audio.js";
+} from "./pack_loader.js?v=__BUILD_VERSION__";
+import { CUSTOM_BGM_CHINESE_CLASSROOM } from "./audio.js?v=__BUILD_VERSION__";
 
 // ---------------------------------------------------------------------------
 // Constants (n.java, j.java, g.java, c.java, f.java)

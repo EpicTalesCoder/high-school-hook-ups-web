@@ -1,8 +1,8 @@
 // Exact 1:1 JS port of h.java + f.java:738-743, 2996-3004, 12923-13040 tilemap engine.
 // Loads full-color ARGB1555 TILESETS[0..4] directly via BSprite (zero 4bpp loss).
 
-import { LeReader, floorDiv16 } from './pack_loader.js';
-import { BSprite } from './bsprite.js';
+import { LeReader, floorDiv16 } from './pack_loader.js?v=__BUILD_VERSION__';
+import { BSprite } from './bsprite.js?v=__BUILD_VERSION__';
 
 export const TILE_SIZE = 16;
 

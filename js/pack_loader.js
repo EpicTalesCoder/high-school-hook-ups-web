@@ -1,6 +1,8 @@
 // Exact 1:1 binary loader & math/RNG runtime matching q.java, o.java, and f.java.
 // Pure ES module, zero external dependencies.
 
+import { versionedAssetUrl } from "./asset_url.js?v=__BUILD_VERSION__";
+
 const LCG_MUL = 0x5DEECE66Dn;
 const LCG_ADD = 0xBn;
 const LCG_MASK = (1n << 48n) - 1n;
@@ -247,7 +249,7 @@ export class PackStore {
   }
 
   async load(manifestUrl = "assets/bin/manifest.json", onProgress = null) {
-    const mResp = await fetch(manifestUrl);
+    const mResp = await fetch(versionedAssetUrl(manifestUrl));
     if (!mResp.ok) throw new Error(`Failed to fetch ${manifestUrl}: ${mResp.status}`);
     this.manifest = await mResp.json();
 
@@ -257,7 +259,7 @@ export class PackStore {
     await Promise.all(
       fileNames.map(async (fn) => {
         const url = `assets/bin/${fn}`;
-        const resp = await fetch(url);
+        const resp = await fetch(versionedAssetUrl(url));
         if (!resp.ok) throw new Error(`Failed to fetch ${url}: ${resp.status}`);
         const buf = await resp.arrayBuffer();
         this.files.set(url, new Uint8Array(buf));

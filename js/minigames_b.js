@@ -3,8 +3,8 @@
 // - F=24 Water Balloon Toss (MinigameBalloon.cpp + f.java:7386-7390, 14659-14742, 15109-15662)
 // - F=25 Six-Queens Chess Puzzle (MinigameQueens.cpp + f.java:7279-7345, 14931-15003)
 
-import { JavaRandom } from "./pack_loader.js";
-import { charPaletteForOutfit } from "./world.js";
+import { JavaRandom } from "./pack_loader.js?v=__BUILD_VERSION__";
+import { charPaletteForOutfit } from "./world.js?v=__BUILD_VERSION__";
 
 const BALLOON_OUTFIT_POOL = [
   [2, 1], [2, 4], [2, 6], [2, 7], [2, 10],

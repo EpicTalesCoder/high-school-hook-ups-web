@@ -2,10 +2,10 @@
 // Wires PackStore, GameAudio, BSprite/BitmapFont, TilemapEngine, WorldEngine,
 // NarrativeEngine (DiaVm + ScriptVm + DialogUi), UiMenus, and all 7 Minigames.
 
-import { PackStore } from "./pack_loader.js";
-import { BSprite, BitmapFont, ANCHOR_HCENTER, ANCHOR_TOP } from "./bsprite.js";
-import { GameAudio } from "./audio.js";
-import { TilemapEngine } from "./tilemap.js";
+import { PackStore } from "./pack_loader.js?v=__BUILD_VERSION__";
+import { BSprite, BitmapFont, ANCHOR_HCENTER, ANCHOR_TOP } from "./bsprite.js?v=__BUILD_VERSION__";
+import { GameAudio } from "./audio.js?v=__BUILD_VERSION__";
+import { TilemapEngine } from "./tilemap.js?v=__BUILD_VERSION__";
 import {
   WorldEngine,
   SaveManager,
@@ -15,13 +15,14 @@ import {
   MINIGAME_SPAWNS,
   charPaletteForOutfit,
   remapCharOutfit,
-} from "./world.js";
-import { NarrativeEngine } from "./narrative.js";
-import { UiMenus, PAUSE_MENU_IDS } from "./ui_menus.js";
-import { MinigamesA } from "./minigames_a.js";
-import { MinigamesB } from "./minigames_b.js";
-import { ChineseClass } from "./chinese_class.js";
-import { shouldCountPlayTime } from "./playtime.js";
+} from "./world.js?v=__BUILD_VERSION__";
+import { NarrativeEngine } from "./narrative.js?v=__BUILD_VERSION__";
+import { UiMenus, PAUSE_MENU_IDS } from "./ui_menus.js?v=__BUILD_VERSION__";
+import { MinigamesA } from "./minigames_a.js?v=__BUILD_VERSION__";
+import { MinigamesB } from "./minigames_b.js?v=__BUILD_VERSION__";
+import { ChineseClass } from "./chinese_class.js?v=__BUILD_VERSION__";
+import { shouldCountPlayTime } from "./playtime.js?v=__BUILD_VERSION__";
+import { versionedAssetUrl } from "./asset_url.js?v=__BUILD_VERSION__";
 
 const W = 400;
 const H = 240;
@@ -941,7 +942,7 @@ function buildSprites() {
 
   const loadCustomImage = (file) => {
     const img = new Image();
-    img.src = `assets/custom/${file}`;
+    img.src = versionedAssetUrl(`assets/custom/${file}`);
     return img;
   };
 

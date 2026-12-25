@@ -1,7 +1,7 @@
 // Exact 1:1 original Gameloft UI, Menus, Character Select, 6-Tab Pause, HUD, Minimap & Credits
 // Drives real /7, /6, /4, /3, /CHARACTERS, and /PORTRAITS BSprites per WEB_1TO1_CONTRACT.md.
 
-import { formatPlayTime } from "./playtime.js";
+import { formatPlayTime } from "./playtime.js?v=__BUILD_VERSION__";
 
 const W = 400;
 const H = 240;

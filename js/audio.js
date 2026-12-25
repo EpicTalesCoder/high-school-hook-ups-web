@@ -2,6 +2,8 @@
 // plus optional custom tracks outside the original 0..16 range.
 // Uses fetch() + AudioContext.decodeAudioData() to avoid <audio> Range/403 issues.
 
+import { versionedAssetUrl } from "./asset_url.js?v=__BUILD_VERSION__";
+
 export const AUDIO_TRACK_COUNT = 17;
 
 export const TRACK_FORMATS = Object.freeze({
@@ -144,7 +146,7 @@ export class GameAudio {
         const candidates = spec.custom ? [spec.url] : this.getTrackCandidates(spec.id);
         for (const url of candidates) {
           try {
-            const resp = await fetch(url);
+            const resp = await fetch(versionedAssetUrl(url));
             if (!resp.ok) continue;
             const decoded = await ctx.decodeAudioData(await resp.arrayBuffer());
             if (spec.custom) {
