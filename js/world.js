@@ -106,7 +106,10 @@ export const CN_CLASS_BOARD = { x: 102, y: 22, w: 100, h: 51 };
 export const CN_TEACHER_ID = 91001;
 export const FL_DOOR_TRIGGER_ID = 92001;
 export const CN_EXIT_TRIGGER_ID = 92002;
-export const CAMPUS_GATE_GUARD = { x: 1104, y: 1152, w: 16, h: 32, sortY: 1184, solidTiles: [[69, 73]] };
+export const CAMPUS_GATE_GUARD = {
+  x: 1100, y: 1136, w: 24, h: 48, sourceW: 16, sourceH: 32,
+  sortY: 1184, solidTiles: [[69, 73]],
+};
 export const OUTSIDE_GATE_PROPS = [
   { id: "busStop", spriteKey: "busStop", x: 1024, y: 1142, w: 22, h: 48, sortY: 1190, solidTiles: [[64, 74]] },
   { id: "foodStall1", spriteKey: "foodStall1", x: 1392, y: 1140, w: 54, h: 56, sortY: 1196, solidTiles: [[87, 73], [88, 73], [89, 73], [87, 74], [88, 74], [89, 74]] },
@@ -3954,7 +3957,7 @@ export class WorldEngine {
 
   _drawCustomCampusItem(ctx, gc, item) {
     const img = gc?.sprites?.[item.spriteKey];
-    if (!img?.complete || img.naturalWidth !== item.w || img.naturalHeight !== item.h) return;
+    if (!img?.complete || img.naturalWidth !== (item.sourceW ?? item.w) || img.naturalHeight !== (item.sourceH ?? item.h)) return;
     const dx = item.x - this.camera.camX;
     const dy = item.y - this.camera.camY;
     if (dx + item.w <= 0 || dx >= SRC_WIDTH || dy + item.h <= 0 || dy >= SRC_HEIGHT) return;
