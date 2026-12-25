@@ -42,8 +42,14 @@ jobs:
           cp index.html style.css .nojekyll _smoke_site/
           cp -r assets js _smoke_site/
           find _smoke_site -type f \( -name '*.html' -o -name '*.js' \) -exec sed -i "s/__BUILD_VERSION__/${GITHUB_SHA}/g" {} +
-      - name: Run smoke test
-        run: SMOKE_ROOT="$PWD/_smoke_site" SMOKE_EXPECT_DEPLOY_VERSION=1 node tests/smoke.mjs
+          if grep -R -n '__BUILD_VERSION__' _smoke_site; then
+            echo 'Unresolved build-version placeholder in smoke site' >&2
+            exit 1
+          fi
+      - name: Run source smoke test
+        run: SMOKE_PORT=8765 node tests/smoke.mjs
+      - name: Run versioned deployment smoke test
+        run: SMOKE_PORT=8766 SMOKE_ROOT="$PWD/_smoke_site" SMOKE_EXPECT_DEPLOY_VERSION=1 node tests/smoke.mjs
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -64,6 +70,10 @@ jobs:
           cp index.html style.css .nojekyll _site/
           cp -r assets js _site/
           find _site -type f \( -name '*.html' -o -name '*.js' \) -exec sed -i "s/__BUILD_VERSION__/${GITHUB_SHA}/g" {} +
+          if grep -R -n '__BUILD_VERSION__' _site; then
+            echo 'Unresolved build-version placeholder in deploy site' >&2
+            exit 1
+          fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

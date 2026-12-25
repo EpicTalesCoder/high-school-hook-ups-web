@@ -15,6 +15,41 @@ import {
 import { formatPlayTime, shouldCountPlayTime } from "../js/playtime.js";
 import { CUSTOM_BGM_CHINESE_CLASSROOM } from "../js/audio.js";
 import { ForeignLanguageQuiz, CHINESE_QUESTIONS } from "../js/chinese_class.js";
+import { versionedAssetUrl } from "../js/asset_url.js";
+
+function assertCacheUrlVersioning() {
+  const originalDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+  const baseURI = "https://example.test/game/";
+  const setEntrySrc = (src) => {
+    Object.defineProperty(globalThis, "document", {
+      configurable: true,
+      value: {
+        baseURI,
+        querySelector: () => ({ getAttribute: () => src }),
+      },
+    });
+  };
+  try {
+    setEntrySrc("js/main.js?v=release%201");
+    const relative = new URL(versionedAssetUrl("assets/bin/pack.bin?lang=en#part"), baseURI);
+    const absolute = new URL(versionedAssetUrl("https://cdn.example.test/a.png?x=1&v=old#view"));
+    if (relative.searchParams.get("v") !== "release 1" || relative.searchParams.get("lang") !== "en" || relative.hash !== "#part") {
+      throw new Error(`relative asset URL did not preserve query/hash or encode the deploy version: ${relative}`);
+    }
+    if (absolute.searchParams.get("v") !== "release 1" || absolute.searchParams.get("x") !== "1" || absolute.hash !== "#view") {
+      throw new Error(`absolute asset URL did not replace its prior version safely: ${absolute}`);
+    }
+
+    const sourceUrl = "assets/bin/manifest.json?mode=source#manifest";
+    setEntrySrc("js/main.js?v=__BUILD_VERSION__");
+    if (versionedAssetUrl(sourceUrl) !== sourceUrl) {
+      throw new Error("source checkout should not append the unresolved build placeholder to runtime assets");
+    }
+  } finally {
+    if (originalDocument) Object.defineProperty(globalThis, "document", originalDocument);
+    else delete globalThis.document;
+  }
+}
 
 function assertChineseQuizEdgeCases() {
   const empty = new ForeignLanguageQuiz({ questions: [] });
@@ -92,6 +127,7 @@ function assertPlayTimePersistence() {
   }
 }
 
+assertCacheUrlVersioning();
 assertChineseQuizEdgeCases();
 assertPlayTimePersistence();
 
@@ -138,12 +174,16 @@ const errors = [];
 const browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-gpu"] });
 const page = await browser.newPage({ viewport: { width: 900, height: 700 } });
 const assetRequests = [];
+const assetResponses = [];
+const isSiteAsset = (url) => url.origin === BASE.slice(0, -1) &&
+  (url.pathname === "/style.css" || url.pathname.startsWith("/js/") || url.pathname.startsWith("/assets/"));
 page.on("request", (request) => {
   const url = new URL(request.url());
-  if (url.origin === BASE.slice(0, -1) &&
-      (url.pathname === "/style.css" || url.pathname.startsWith("/js/") || url.pathname.startsWith("/assets/"))) {
-    assetRequests.push(url);
-  }
+  if (isSiteAsset(url)) assetRequests.push(url);
+});
+page.on("response", (response) => {
+  const url = new URL(response.url());
+  if (isSiteAsset(url)) assetResponses.push({ url, status: response.status() });
 });
 page.on("console", (msg) => {
   if (msg.type() === "error") errors.push(msg.text());
@@ -323,14 +363,47 @@ try {
     networkVersionChecks.missingVersion === 0 &&
     networkVersionChecks.versions.length === 1 &&
     networkVersionChecks.versions[0] === entryVersionChecks.entryVersion;
+  const failedAssetResponses = assetResponses.filter(({ status }) => status < 200 || status >= 400);
+  const failedAssetRequests = failedAssetResponses.map(({ url, status }) => `${status} ${url}`);
+  const responsePaths = new Set(assetResponses.map(({ url }) => url.pathname));
+  const customImagePaths = [
+    "/assets/custom/gate-guard.png",
+    "/assets/custom/fl-building.png",
+    "/assets/custom/bus-stop.png",
+    "/assets/custom/food-stall-1.png",
+    "/assets/custom/food-stall-2.png",
+    "/assets/custom/campus-sign.png",
+    "/assets/custom/cn-classroom-board.png",
+  ];
+  const missingCustomImages = customImagePaths.filter((path) => !responsePaths.has(path));
+  const manifestText = await (await fetch(new URL("assets/bin/manifest.json", BASE))).text();
+  const manifest = JSON.parse(manifestText);
+  const manifestLookupChecks = {
+    version: manifest.version,
+    includesEnemyFontPack: manifest.packs?.["/7"]?.includes("assets/bin/pack_7.bin") ?? false,
+    includesSplitPackParts: manifest.packs?.["/7"]?.filter((key) => key.startsWith("assets/bin/pack_7_")).length === 2,
+    imageLookupKey: manifest.images?.img_04_0,
+    packKeysCanonical: Object.values(manifest.packs || {}).flat().every((key) => !key.includes("?")),
+    imageKeysCanonical: Object.values(manifest.images || {}).every((key) => !key.includes("?")),
+    fileKeysCanonical: (manifest.files || []).every((key) => !key.includes("?")),
+  };
   if (
     !entryVersionChecks.sameEntryVersion ||
     (!sourceCheckoutVersion && !entryVersionChecks.placeholderFree) ||
     (expectDeployVersion && sourceCheckoutVersion) ||
     networkVersionChecks.requestCount === 0 ||
-    (!sourceNetworkVersionsOk && !deployedNetworkVersionsOk)
+    (!sourceNetworkVersionsOk && !deployedNetworkVersionsOk) ||
+    failedAssetRequests.length > 0 ||
+    missingCustomImages.length > 0 ||
+    manifestLookupChecks.version !== 1 ||
+    !manifestLookupChecks.includesEnemyFontPack ||
+    !manifestLookupChecks.includesSplitPackParts ||
+    manifestLookupChecks.imageLookupKey !== "assets/bin/img_04_0.bin" ||
+    !manifestLookupChecks.packKeysCanonical ||
+    !manifestLookupChecks.imageKeysCanonical ||
+    !manifestLookupChecks.fileKeysCanonical
   ) {
-    fail(`entry/network cache version wrong: ${JSON.stringify({ entryVersionChecks, networkVersionChecks })}`);
+    fail(`entry/network cache version wrong: ${JSON.stringify({ entryVersionChecks, networkVersionChecks, failedAssetRequests, missingCustomImages, manifestLookupChecks })}`);
   }
 
   const canvasTouchChecks = await page.evaluate(() => {
@@ -469,6 +542,48 @@ try {
   await page.locator("#screen").screenshot({ path: screenshotPath("playtime_pause.png") });
   await page.evaluate(() => window.gc.transitionTo(15));
   await waitForState((x) => x.gameState === 15, "Could not resume world after playtime check");
+
+  // Force the first MP3 candidate to fail and confirm the versioned WAV fallback still resolves.
+  const audioFallbackCheck = await page.evaluate(async () => {
+    const FallbackAudio = window.gc.audio.constructor;
+    const fallbackAudio = new FallbackAudio("assets/audio");
+    fallbackAudio.ctx = { decodeAudioData: async () => ({ duration: 1, numberOfChannels: 1 }) };
+    const originalFetch = globalThis.fetch;
+    const requested = [];
+    globalThis.fetch = async (url) => {
+      requested.push(new URL(url, document.baseURI));
+      return requested.length === 1
+        ? { ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0) }
+        : { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(8) };
+    };
+    try {
+      const buffer = await fallbackAudio._loadBuffer(0);
+      return {
+        decoded: !!buffer,
+        paths: requested.map((url) => url.pathname),
+        versions: requested.map((url) => url.searchParams.get("v")),
+        selectedUrl: fallbackAudio.getLoadedUrl(0),
+        gain: fallbackAudio.loadedGains[0],
+      };
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+  const expectedAudioVersion = entryVersionChecks.entryVersion === "__BUILD_VERSION__"
+    ? null
+    : entryVersionChecks.entryVersion;
+  if (
+    !audioFallbackCheck.decoded ||
+    JSON.stringify(audioFallbackCheck.paths) !== JSON.stringify([
+      "/assets/audio/track_00.mp3",
+      "/assets/audio/track_00.wav",
+    ]) ||
+    audioFallbackCheck.versions.some((version) => version !== expectedAudioVersion) ||
+    !audioFallbackCheck.selectedUrl?.endsWith("track_00.wav") ||
+    audioFallbackCheck.gain !== 1
+  ) {
+    fail(`MP3-to-WAV fallback/cache version mismatch: ${JSON.stringify(audioFallbackCheck)}`);
+  }
 
   // Decode every shipped track in Chromium and verify the selected format/gain.
   const trackChecks = await page.evaluate(async () => {

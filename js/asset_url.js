@@ -19,8 +19,12 @@ export function versionedAssetUrl(url) {
   const version = getEntryVersion();
   if (!version || typeof url !== "string" || !url) return url;
   const hashIndex = url.indexOf("#");
-  const path = hashIndex < 0 ? url : url.slice(0, hashIndex);
+  const pathAndQuery = hashIndex < 0 ? url : url.slice(0, hashIndex);
   const hash = hashIndex < 0 ? "" : url.slice(hashIndex);
-  const separator = path.includes("?") ? "&" : "?";
-  return `${path}${separator}v=${encodeURIComponent(version)}${hash}`;
+  const queryIndex = pathAndQuery.indexOf("?");
+  const pathname = queryIndex < 0 ? pathAndQuery : pathAndQuery.slice(0, queryIndex);
+  const query = queryIndex < 0 ? "" : pathAndQuery.slice(queryIndex + 1);
+  const params = new URLSearchParams(query);
+  params.set("v", version);
+  return `${pathname}?${params.toString()}${hash}`;
 }
