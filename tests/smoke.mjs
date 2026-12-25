@@ -221,6 +221,82 @@ try {
     fail(`player spawned off-map at ${st.player.x},${st.player.y} map ${st.mapW}x${st.mapH}`);
   }
 
+  // Decode every shipped track in Chromium and verify the selected format/gain.
+  const trackChecks = await page.evaluate(async () => {
+    const audio = window.gc.audio;
+    const upgraded = new Set([0, 2, 3, 4, 8]);
+    const tracks = [];
+    for (let id = 0; id < 17; id++) {
+      const buffer = await audio._loadBuffer(id);
+      tracks.push({
+        id,
+        ok: !!buffer && buffer.duration > 0 && buffer.numberOfChannels >= 1,
+        duration: buffer?.duration ?? 0,
+        channels: buffer?.numberOfChannels ?? 0,
+        url: audio.getLoadedUrl(id),
+        gain: audio.loadedGains[id],
+        upgraded: upgraded.has(id),
+      });
+    }
+    return tracks;
+  });
+  for (const track of trackChecks) {
+    if (!track.ok) fail(`track ${track.id} did not decode to a valid Web Audio buffer: ${JSON.stringify(track)}`);
+    if (track.upgraded) {
+      if (!track.url?.endsWith(`track_${String(track.id).padStart(2, "0")}.mp3`)) {
+        fail(`upgraded track ${track.id} did not load its MP3: ${JSON.stringify(track)}`);
+      }
+      if (track.channels !== 2 || track.duration <= 40 || Math.abs(track.gain - 0.42) > 0.001) {
+        fail(`upgraded track ${track.id} metadata/gain mismatch: ${JSON.stringify(track)}`);
+      }
+    } else if (!track.url?.endsWith(`track_${String(track.id).padStart(2, "0")}.wav`) || track.gain !== 1) {
+      fail(`fallback track ${track.id} did not retain WAV/gain 1: ${JSON.stringify(track)}`);
+    }
+  }
+
+  // Sound OFF stops BGM; Sound ON permits playback, and duplicate pending play
+  // requests for the same looping track must create only one live source.
+  const bgmRace = await page.evaluate(async () => {
+    const audio = window.gc.audio;
+    audio.setEnabled(false);
+    const stoppedWhenDisabled = !audio.bgmSource && audio.bgmTrack === -1;
+    audio.setEnabled(true);
+    const ctx = audio.ctx;
+    const targetBuffer = audio.getTrackBuffer(2);
+    let starts = 0;
+    let live = 0;
+    let maxLive = 0;
+    const createBufferSource = ctx.createBufferSource.bind(ctx);
+    ctx.createBufferSource = () => {
+      const source = createBufferSource();
+      const start = source.start.bind(source);
+      source.start = (...args) => {
+        if (source.buffer === targetBuffer && source.loop) {
+          starts++;
+          live++;
+          maxLive = Math.max(maxLive, live);
+          const ended = source.onended;
+          source.onended = (event) => {
+            live--;
+            ended?.call(source, event);
+          };
+        }
+        return start(...args);
+      };
+      return source;
+    };
+    audio.play(2, true);
+    audio.play(2, true);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    ctx.createBufferSource = createBufferSource;
+    const result = { stoppedWhenDisabled, enabledAfterToggle: audio.isEnabled(), starts, live, maxLive };
+    audio.stopBgm();
+    return result;
+  });
+  if (!bgmRace.stoppedWhenDisabled || !bgmRace.enabledAfterToggle || bgmRace.starts !== 1 || bgmRace.maxLive > 1) {
+    fail(`BGM duplicate-start/toggle check failed: ${JSON.stringify(bgmRace)}`);
+  }
+
   // Backpack carousel f.r (c.java:1409-1483): E enters focus, E/Q cycle the
   // wheel (85*dt>>10 slide), A uses b[0] (item 0 = MAP -> state 21), B exits
   // focus / closes the map, and canvas taps hit the f.a() button / f.c() panel.
@@ -582,7 +658,7 @@ try {
     fail(`exit spawn wrong: ${JSON.stringify(st.player)}`);
   }
   st = await waitForState(
-    (x) => x.audio?.bgmTrack === 3 && x.audio?.bgmLoop && x.audio?.bgmGain === 1,
+    (x) => x.audio?.bgmTrack === 3 && x.audio?.bgmLoop && Math.abs((x.audio?.bgmGain ?? 1) - 0.42) < 0.001,
     "exiting Chinese classroom did not restore campus BGM (track 3)",
   );
   // Standard room 2 outside the Chinese classroom must keep original ROOM_BGM[2] (track 2).
@@ -590,7 +666,7 @@ try {
     window.gc.loadChapterRoom(11, 2, { spawnX: 535, spawnY: 215, skipEntryController: true });
   });
   st = await waitForState(
-    (x) => x.roomQ === 2 && !x.inChineseClass && x.audio?.bgmTrack === 2 && x.audio?.bgmLoop && x.audio?.bgmGain === 1,
+    (x) => x.roomQ === 2 && !x.inChineseClass && x.audio?.bgmTrack === 2 && x.audio?.bgmLoop && Math.abs((x.audio?.bgmGain ?? 1) - 0.42) < 0.001,
     "standard room 2 outside Chinese classroom did not play original track 2",
   );
 

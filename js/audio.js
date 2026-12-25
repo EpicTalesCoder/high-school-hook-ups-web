@@ -4,6 +4,15 @@
 
 export const AUDIO_TRACK_COUNT = 17;
 
+export const TRACK_FORMATS = Object.freeze({
+  0: ["mp3", "wav"],
+  2: ["mp3", "wav"],
+  3: ["mp3", "wav"],
+  4: ["mp3", "wav"],
+  8: ["mp3", "wav"],
+});
+export const UPGRADED_MP3_GAIN = 0.42;
+
 // Exact priority table E[0..16][1] from f.java:169-171 (lower number = higher priority).
 export const TRACK_PRIORITY = new Int8Array([
   1, 0, 1, 1, 1, 1, 1, 1, 0, // 0..8: BGM (MIDI -> WAV)
@@ -33,6 +42,8 @@ export class GameAudio {
     this.masterGain = null;
     this.buffers = new Array(AUDIO_TRACK_COUNT).fill(null);
     this.pending = new Array(AUDIO_TRACK_COUNT).fill(null);
+    this.loadedUrls = new Array(AUDIO_TRACK_COUNT).fill(null);
+    this.loadedGains = new Float32Array(AUDIO_TRACK_COUNT).fill(1);
     this.customBuffers = new Map();
     this.customPending = new Map();
     this.bgmSource = null;
@@ -40,13 +51,25 @@ export class GameAudio {
     this.bgmTrack = -1;
     this.bgmPriority = 99;
     this.bgmLoop = false;
-    this._bgmStarting = false;
     this._bgmReqSeq = 0;
+    this._bgmPendingTrack = -1;
     this.lastPlayMs = 0;
     this.everPlayed = false;
     this.enabled = true;
     this.volume = 0.7;
     this.activeSfx = new Set();
+  }
+
+  getTrackCandidates(trackId) {
+    const id = trackId | 0;
+    if (id < 0 || id >= AUDIO_TRACK_COUNT) return [];
+    const formats = TRACK_FORMATS[id] || ["wav"];
+    return formats.map((format) => `${this.basePath}/track_${String(id).padStart(2, "0")}.${format}`);
+  }
+
+  getLoadedUrl(trackId) {
+    const id = trackId | 0;
+    return id >= 0 && id < AUDIO_TRACK_COUNT ? this.loadedUrls[id] : null;
   }
 
   _getTrackSpec(trackId) {
@@ -114,14 +137,24 @@ export class GameAudio {
 
     const task = (async () => {
       try {
-        const resp = await fetch(spec.url);
-        if (!resp.ok) return null;
-        const arr = await resp.arrayBuffer();
-        const decoded = await ctx.decodeAudioData(arr);
-        if (spec.custom) this.customBuffers.set(spec.id, decoded);
-        else this.buffers[spec.id] = decoded;
-        return decoded;
-      } catch {
+        const candidates = spec.custom ? [spec.url] : this.getTrackCandidates(spec.id);
+        for (const url of candidates) {
+          try {
+            const resp = await fetch(url);
+            if (!resp.ok) continue;
+            const decoded = await ctx.decodeAudioData(await resp.arrayBuffer());
+            if (spec.custom) {
+              this.customBuffers.set(spec.id, decoded);
+            } else {
+              this.buffers[spec.id] = decoded;
+              this.loadedUrls[spec.id] = url;
+              this.loadedGains[spec.id] = url.endsWith(".mp3") ? UPGRADED_MP3_GAIN : 1;
+            }
+            return decoded;
+          } catch {
+            // A missing, corrupt, or unsupported format falls through to the next candidate.
+          }
+        }
         return null;
       } finally {
         if (spec.custom) this.customPending.delete(spec.id);
@@ -156,12 +189,10 @@ export class GameAudio {
 
   stopBgm() {
     this._bgmReqSeq++;
-    this._bgmStarting = false;
+    this._bgmPendingTrack = -1;
     if (this.bgmSource) {
-      try {
-        this.bgmSource.stop();
-        this.bgmSource.disconnect();
-      } catch {}
+      try { this.bgmSource.stop(); } catch {}
+      try { this.bgmSource.disconnect(); } catch {}
       this.bgmSource = null;
     }
     if (this.bgmGainNode) {
@@ -202,7 +233,7 @@ export class GameAudio {
     const isBgmSlot = spec.bgm || loop;
 
     if (isBgmSlot) {
-      if (this.bgmTrack === id && (this.bgmSource || this._bgmStarting)) {
+      if (this.bgmTrack === id && (this.bgmSource || this._bgmPendingTrack === id)) {
         return true;
       }
       if (this.bgmSource && pri > this.bgmPriority) {
@@ -212,47 +243,52 @@ export class GameAudio {
         return false;
       }
       this.stopBgm();
-      const reqSeq = this._bgmReqSeq;
+      const reqSeq = ++this._bgmReqSeq;
       this.bgmTrack = id;
       this.bgmPriority = pri;
       this.bgmLoop = !!loop;
-      this._bgmStarting = true;
+      this._bgmPendingTrack = id;
       this.lastPlayMs = now;
       this.everPlayed = true;
 
       this._loadBuffer(id).then((buf) => {
-        if (this._bgmReqSeq !== reqSeq) return;
-        this._bgmStarting = false;
-        if (!buf || !this.enabled || this.bgmTrack !== id) {
-          if (this.bgmTrack === id && !this.bgmSource) {
-            this.bgmTrack = -1;
-            this.bgmPriority = 99;
-            this.bgmLoop = false;
+        if (reqSeq !== this._bgmReqSeq || !buf || !this.enabled || this.bgmTrack !== id) {
+          if (reqSeq === this._bgmReqSeq) {
+            this._bgmPendingTrack = -1;
+            if (this.bgmTrack === id && !this.bgmSource) {
+              this.bgmTrack = -1;
+              this.bgmPriority = 99;
+              this.bgmLoop = false;
+            }
           }
           return;
         }
+        this._bgmPendingTrack = -1;
         const src = ctx.createBufferSource();
         src.buffer = buf;
         src.loop = !!loop;
         let gainNode = null;
-        if (spec.gain !== 1) {
+        const gain = spec.custom ? spec.gain : this.loadedGains[id];
+        if (gain !== 1) {
           gainNode = ctx.createGain();
-          gainNode.gain.value = spec.gain;
+          gainNode.gain.value = gain;
           src.connect(gainNode);
           gainNode.connect(this.masterGain);
         } else {
           src.connect(this.masterGain);
         }
         src.onended = () => {
+          try { src.disconnect(); } catch {}
+          if (gainNode) {
+            try { gainNode.disconnect(); } catch {}
+          }
           if (this.bgmSource === src) {
             this.bgmSource = null;
-            if (this.bgmGainNode === gainNode && gainNode) {
-              try { gainNode.disconnect(); } catch {}
-              this.bgmGainNode = null;
-            }
+            if (this.bgmGainNode === gainNode) this.bgmGainNode = null;
             if (!loop) {
               this.bgmTrack = -1;
               this.bgmPriority = 99;
+              this.bgmLoop = false;
             }
           }
         };
