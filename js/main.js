@@ -1324,9 +1324,12 @@ async function bootstrap() {
   installNarrativeHosts();
 
   audio.setEnabled(save.soundOn !== false);
-  if (loadingBannerEl) loadingBannerEl.style.display = "none";
 
   gc.transitionTo(2); // Original Gameloft Splash -> Loading -> Confirm -> Title -> Main Menu
+  if (loadingBannerEl) {
+    loadingBannerEl.textContent = "Game ready.";
+    loadingBannerEl.className = "sr-only";
+  }
 
   let last = performance.now();
   let tickAcc = 0;
