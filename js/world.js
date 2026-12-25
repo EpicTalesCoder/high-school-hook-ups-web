@@ -10,6 +10,7 @@ import {
   mulQ8,
   divQ8,
 } from "./pack_loader.js";
+import { CUSTOM_BGM_CHINESE_CLASSROOM } from "./audio.js";
 
 // ---------------------------------------------------------------------------
 // Constants (n.java, j.java, g.java, c.java, f.java)
@@ -1528,6 +1529,7 @@ export class WorldEngine {
     this._assetsBound = false;
     this._scriptDoorCache = [];
     this._lastGc = null;
+    this._lastInChineseClassroom = false;
   }
 
   // Loads all 5 body archetypes + 5 *_MM packs (152 mappings), 14 portraits + /13..26, props /7[0..20] + /8.
@@ -1888,8 +1890,9 @@ export class WorldEngine {
       this.buckets[b].sort((a, c) => entitySortKey(a) - entitySortKey(c));
     }
 
-    // Trigger room BGM (f.java:744 ar[])
-    const bgmId = ROOM_BGM[this.roomQ];
+    // Trigger room BGM (f.java:744 ar[]), with custom BGM inside the Chinese classroom.
+    this._lastInChineseClassroom = this.isInChineseClassroom();
+    const bgmId = this.getRoomBgmTrack();
     if (bgmId >= 0 && gc.audio) gc.audio.play(bgmId, true);
 
     return {
@@ -2344,6 +2347,11 @@ export class WorldEngine {
     return px >= CN_CLASS_TILES.x0 * 16 && px < (CN_CLASS_TILES.x1 + 1) * 16 && py >= CN_CLASS_TILES.y0 * 16 && py < (CN_CLASS_TILES.y1 + 2) * 16;
   }
 
+  getRoomBgmTrack() {
+    if (this.isInChineseClassroom()) return CUSTOM_BGM_CHINESE_CLASSROOM;
+    return ROOM_BGM[this.roomQ] ?? -1;
+  }
+
   _isSolidTile(tx, ty, gc) {
     // Custom Toà Ngoại Ngữ footprint on campus (west courtyard) and outside-gate
     // props (bus stop + food stalls): solid except the 2-tile doorway gap.
@@ -2446,6 +2454,16 @@ export class WorldEngine {
     }
 
     this._tickPlayerWalk(dt);
+
+    // Switch room 2 BGM if the player enters or leaves the Chinese classroom zone.
+    if (this.roomQ === 2 && sub === 0 && !scriptRunning && this.player) {
+      const inCn = this.isInChineseClassroom();
+      if (inCn !== this._lastInChineseClassroom) {
+        this._lastInChineseClassroom = inCn;
+        const bgmId = this.getRoomBgmTrack();
+        if (bgmId >= 0 && gc?.audio) gc.audio.play(bgmId, true);
+      }
+    }
 
     // Update camera
     if (this.player) {

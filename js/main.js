@@ -375,7 +375,8 @@ const gc = {
     if ([2, 3, 6, 7, 8, 9, 11, 16, 23, 24, 25].includes(nextState)) {
       if (nextState >= 6) audio.play(0, true);
     } else if (nextState === 15) {
-      const bgm = ROOM_BGM[gc.state.roomQ] ?? 2;
+      world._lastInChineseClassroom = world.isInChineseClassroom?.() ?? false;
+      const bgm = world.getRoomBgmTrack?.() ?? ROOM_BGM[gc.state.roomQ] ?? 2;
       if (bgm >= 0) audio.play(bgm, true);
     } else if (nextState === 12 || nextState === 13 || nextState === 14) {
       // Keep room BGM softly or leave running
@@ -1022,7 +1023,12 @@ btnAudioEl?.addEventListener("click", () => {
   audio.setEnabled(next);
   gc.save.soundOn = next;
   gc.saveGame(false);
-  if (next) audio.play(gc.state.gameState === 15 ? (ROOM_BGM[gc.state.roomQ] ?? 2) : 0, true);
+  if (next) {
+    const bgm = gc.state.gameState === 15
+      ? (world.getRoomBgmTrack?.() ?? ROOM_BGM[gc.state.roomQ] ?? 2)
+      : 0;
+    if (bgm >= 0) audio.play(bgm, true);
+  }
   syncStatusUi();
   canvas.focus();
 });
