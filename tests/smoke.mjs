@@ -1,6 +1,13 @@
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
+import {
+  FL_BUILDING_TILES,
+  FL_BUILDING_SPRITE,
+  FL_DOOR_SPAWN,
+  CAMPUS_GATE_GUARD,
+  OUTSIDE_GATE_PROPS,
+} from "../js/world.js";
 
 const PORT = Number(process.env.SMOKE_PORT || 8765);
 const BASE = `http://127.0.0.1:${PORT}/`;
@@ -204,80 +211,179 @@ try {
   await press("x", 300);
   cst = await waitForState((x) => x.gameState === 15, "B did not close MAP after panel tap");
 
-  // --- Custom feature: Toà Ngoại Ngữ (campus) -> Lớp Tiếng Trung 2F -> lesson event ---
-  await page.evaluate(() => {
+  // --- Custom feature: Toà Ngoại Ngữ (inside campus west courtyard) + Outside main arch gate ---
+  await page.evaluate(({ spawnX, spawnY }) => {
     window.gc.save.chineseProgress = { bestScore: 0, stars: 0, plays: 0 };
-    window.gc.loadChapterRoom(11, 5, { spawnX: 400, spawnY: 1376, skipEntryController: true });
-  });
+    window.gc.loadChapterRoom(11, 5, { spawnX, spawnY, skipEntryController: true });
+  }, { spawnX: FL_DOOR_SPAWN.x, spawnY: FL_DOOR_SPAWN.y });
   await page.waitForTimeout(400);
+  await page.waitForFunction(() => {
+    const s = window.gc?.sprites;
+    return ["gateGuard", "flBuilding", "busStop", "foodStall1", "foodStall2"]
+      .every((k) => s?.[k]?.complete && s[k].naturalWidth > 0);
+  }, { timeout: 15000 });
   st = await state();
   if (st.roomQ !== 5) fail(`chinese flow: expected campus room 5, got ${st.roomQ}`);
-  // Frame the outside gate for a real render-placement assertion and visual artifact.
+
+  // Instrument ctx.drawImage to verify exact screen placement of custom Room 5 PNGs.
   await page.evaluate(() => {
     const w = window.gc.world;
-    const pl = w.player;
-    pl.xQ8 = 176 << 8; pl.yQ8 = 1120 << 8; pl.prevXQ8 = pl.xQ8; pl.prevYQ8 = pl.yQ8;
-    w.camera.locked = true;
-    w.camera.xQ8 = 0; w.camera.yQ8 = 960 << 8;
     const ctx = document.querySelector("#screen").getContext("2d");
     const original = ctx.drawImage.bind(ctx);
-    w._guardDrawRecord = null;
+    w._origDrawImage = ctx.drawImage;
+    w._customDrawRecords = {};
     ctx.drawImage = (...args) => {
       const img = args[0];
-      if (img?.src?.endsWith("/assets/custom/gate-guard.png")) w._guardDrawRecord = { x: args[1], y: args[2], w: args[3], h: args[4], expectedX: w.campusGateGuard.x - w.camera.camX, expectedY: w.campusGateGuard.y - w.camera.camY };
+      if (img?.src) {
+        const match = img.src.match(/\/assets\/custom\/([^/?#]+\.png)$/);
+        if (match) {
+          w._customDrawRecords[match[1]] = { x: args[1], y: args[2], w: args[3], h: args[4] };
+        }
+      }
       return original(...args);
     };
   });
+
+  // 1) Frame inside-campus FL building (camX = 168, camY = 690, player at FL_DOOR_SPAWN).
+  await page.evaluate(({ spawnX, spawnY }) => {
+    const w = window.gc.world;
+    const pl = w.player;
+    pl.xQ8 = spawnX << 8; pl.yQ8 = spawnY << 8; pl.prevXQ8 = pl.xQ8; pl.prevYQ8 = pl.yQ8;
+    w.camera.locked = true;
+    w.camera.xQ8 = 168 << 8; w.camera.yQ8 = 690 << 8;
+    w._customDrawRecords = {};
+  }, { spawnX: FL_DOOR_SPAWN.x, spawnY: FL_DOOR_SPAWN.y });
   await page.waitForTimeout(250);
-  await page.locator("#screen").screenshot({ path: "/tmp/campus-gate-guard-visual.png" });
-  const guardDraw = await page.evaluate(() => {
-    const w = window.gc.world;
-    const result = w._guardDrawRecord;
-    w.camera.locked = false;
-    return result;
-  });
-  if (!guardDraw || guardDraw.x !== guardDraw.expectedX || guardDraw.y !== guardDraw.expectedY || guardDraw.x < 0 || guardDraw.y < 0 || guardDraw.x + guardDraw.w > 400 || guardDraw.y + guardDraw.h > 240 || guardDraw.w !== 16 || guardDraw.h !== 32) {
-    fail(`guard rendered outside-gate placement wrong: ${JSON.stringify(guardDraw)}`);
-  }
-  const flSolid = await page.evaluate(() => {
-    const w = window.gc.world;
-    const guard = window.gc.sprites?.gateGuard;
-    return {
-      wall: w._isSolidTile(10, 76, window.gc),
-      doorGap: w._isSolidTile(24, 83, window.gc),
-      doorFound: !!w.triggerList.find((t) => t.id === 92001),
-      guardAtOutsideGate: w.campusGateGuard?.x === 7 * 16 && w.campusGateGuard?.y === 67 * 16,
-      guardWalkable: !w._isSolidTile(7, 67, window.gc),
-      guardArtLoaded: guard?.complete && guard.naturalWidth === 16 && guard.naturalHeight === 32,
-    };
-  });
-  if (!flSolid.wall || flSolid.doorGap || !flSolid.doorFound) {
-    fail(`FL building collision/door wrong: ${JSON.stringify(flSolid)}`);
-  }
-  if (!flSolid.guardAtOutsideGate || !flSolid.guardWalkable || !flSolid.guardArtLoaded) {
-    fail(`campus guard placement/art wrong: ${JSON.stringify(flSolid)}`);
-  }
-  // Route from the parking lot (NW cars) to the FL door must be walkable:
-  // west lane + school-gate opening in the south fence + south strip to door.
-  const routeSolid = await page.evaluate(() => {
-    const w = window.gc.world, gc = window.gc;
-    return {
-      parkingExit: w._isSolidTile(10, 14, gc),
-      westLane: w._isSolidTile(3, 40, gc),
-      gateOpening: w._isSolidTile(3, 71, gc),
-      gateOpeningLow: w._isSolidTile(4, 78, gc),
-      southStrip: w._isSolidTile(12, 85, gc),
-      southStripDoor: w._isSolidTile(25, 85, gc),
-    };
-  });
-  for (const [k, v] of Object.entries(routeSolid)) {
-    if (v) fail(`campus route tile unexpectedly solid: ${k} ${JSON.stringify(routeSolid)}`);
+  const flDraw = await page.evaluate((spr) => ({
+    rec: window.gc.world._customDrawRecords["fl-building.png"] || null,
+    expectedX: spr.x - window.gc.world.camera.camX,
+    expectedY: spr.y - window.gc.world.camera.camY,
+    expectedW: spr.w,
+    expectedH: spr.h,
+  }), FL_BUILDING_SPRITE);
+  if (!flDraw.rec || flDraw.rec.x !== flDraw.expectedX || flDraw.rec.y !== flDraw.expectedY ||
+      flDraw.rec.x < 0 || flDraw.rec.y < 0 || flDraw.rec.x + flDraw.rec.w > 400 || flDraw.rec.y + flDraw.rec.h > 240 ||
+      flDraw.rec.w !== flDraw.expectedW || flDraw.rec.h !== flDraw.expectedH) {
+    fail(`FL building rendered wrong: ${JSON.stringify(flDraw)}`);
   }
   await page.screenshot({ path: screenshotPath("chinese_01_campus_building.png") });
-  // Step into the door trigger -> warp to Chinese classroom (roomQ 2).
+
+  const flCollision = await page.evaluate((b) => {
+    const w = window.gc.world, gc = window.gc;
+    return {
+      wallSolid: w._isSolidTile(20, 50, gc),
+      doorWalkable: !w._isSolidTile(b.doorTx, b.doorTy, gc),
+      oldStreet1Walkable: !w._isSolidTile(10, 76, gc),
+      oldStreet2Walkable: !w._isSolidTile(24, 80, gc),
+      westFenceSolid: w._isSolidTile(3, 71, gc),
+      doorFound: !!w.triggerList.find((t) => t.id === 92001),
+      flInsideCampus: b.y1 < 69,
+    };
+  }, FL_BUILDING_TILES);
+  for (const [k, v] of Object.entries(flCollision)) {
+    if (!v) fail(`FL campus constraint failed (${k}): ${JSON.stringify(flCollision)}`);
+  }
+
+  // 2) Frame outside main arch gate west (bus stop + guard, camX = 920, camY = 1040).
+  await page.evaluate(() => {
+    const w = window.gc.world;
+    const pl = w.player;
+    pl.xQ8 = 1184 << 8; pl.yQ8 = 1200 << 8; pl.prevXQ8 = pl.xQ8; pl.prevYQ8 = pl.yQ8;
+    w.camera.locked = true;
+    w.camera.xQ8 = 920 << 8; w.camera.yQ8 = 1040 << 8;
+    w._customDrawRecords = {};
+  });
+  await page.waitForTimeout(250);
+  const westDraws = await page.evaluate(({ busProp, guardSpec }) => {
+    const w = window.gc.world;
+    const guard = w.campusGateGuard;
+    return {
+      guardMatchesSpec: guard?.x === guardSpec.x && guard?.y === guardSpec.y,
+      guardLoadedFlag: !!w._guardImageLoaded,
+      busStop: w._customDrawRecords["bus-stop.png"] || null,
+      expectedBus: { x: busProp.x - w.camera.camX, y: busProp.y - w.camera.camY, w: busProp.w, h: busProp.h },
+      gateGuard: w._customDrawRecords["gate-guard.png"] || null,
+      expectedGuard: { x: guard.x - w.camera.camX, y: guard.y - w.camera.camY, w: guard.w, h: guard.h },
+    };
+  }, { busProp: OUTSIDE_GATE_PROPS.find((p) => p.id === "busStop"), guardSpec: CAMPUS_GATE_GUARD });
+  if (!westDraws.guardMatchesSpec) fail(`campusGateGuard mismatch: ${JSON.stringify(westDraws)}`);
+  for (const [label, got, exp] of [
+    ["bus-stop.png", westDraws.busStop, westDraws.expectedBus],
+    ["gate-guard.png", westDraws.gateGuard, westDraws.expectedGuard],
+  ]) {
+    if (!got || got.x !== exp.x || got.y !== exp.y || got.w !== exp.w || got.h !== exp.h ||
+        got.x < 0 || got.y < 0 || got.x + got.w > 400 || got.y + got.h > 240) {
+      fail(`${label} rendered wrong on west gate view: ${JSON.stringify({ got, exp })}`);
+    }
+  }
+  if (!westDraws.guardLoadedFlag) fail("world._guardImageLoaded was not set when gate guard drew");
+  await page.locator("#screen").screenshot({ path: screenshotPath("campus_gate_west.png") });
+
+  // 3) Frame outside main arch gate east (food stalls 1 & 2, camX = 1140, camY = 1040).
+  await page.evaluate(() => {
+    const w = window.gc.world;
+    w.camera.locked = true;
+    w.camera.xQ8 = 1140 << 8; w.camera.yQ8 = 1040 << 8;
+    w._customDrawRecords = {};
+  });
+  await page.waitForTimeout(250);
+  const eastDraws = await page.evaluate((props) => {
+    const w = window.gc.world;
+    const stall1 = props.find((p) => p.id === "foodStall1");
+    const stall2 = props.find((p) => p.id === "foodStall2");
+    return {
+      stall1: w._customDrawRecords["food-stall-1.png"] || null,
+      expectedStall1: { x: stall1.x - w.camera.camX, y: stall1.y - w.camera.camY, w: stall1.w, h: stall1.h },
+      stall2: w._customDrawRecords["food-stall-2.png"] || null,
+      expectedStall2: { x: stall2.x - w.camera.camX, y: stall2.y - w.camera.camY, w: stall2.w, h: stall2.h },
+    };
+  }, OUTSIDE_GATE_PROPS);
+  for (const [label, got, exp] of [
+    ["food-stall-1.png", eastDraws.stall1, eastDraws.expectedStall1],
+    ["food-stall-2.png", eastDraws.stall2, eastDraws.expectedStall2],
+  ]) {
+    if (!got || got.x !== exp.x || got.y !== exp.y || got.w !== exp.w || got.h !== exp.h ||
+        got.x < 0 || got.y < 0 || got.x + got.w > 400 || got.y + got.h > 240) {
+      fail(`${label} rendered wrong on east gate view: ${JSON.stringify({ got, exp })}`);
+    }
+  }
+  await page.locator("#screen").screenshot({ path: screenshotPath("campus_gate_east.png") });
+
+  await page.evaluate(() => {
+    const w = window.gc.world;
+    const ctx = document.querySelector("#screen").getContext("2d");
+    if (w._origDrawImage) ctx.drawImage = w._origDrawImage;
+    delete w._origDrawImage;
+    w.camera.locked = false;
+  });
+
+  const gateWalk = await page.evaluate(() => {
+    const w = window.gc.world, gc = window.gc;
+    const g = w.campusGateGuard;
+    const guardFeetTy = Math.floor((g.y + g.h - 1) / 16);
+    const guardLeftTx = Math.floor(g.x / 16);
+    const guardCenterTx = Math.floor((g.x + g.w / 2) / 16);
+    return {
+      mainArchWalkable: !w._isSolidTile(74, 71, gc),
+      sidewalkBusWalkable: !w._isSolidTile(64, 75, gc),
+      sidewalkArchWalkable: !w._isSolidTile(74, 75, gc),
+      sidewalkStall1Walkable: !w._isSolidTile(88, 75, gc),
+      sidewalkStall2Walkable: !w._isSolidTile(92, 75, gc),
+      busStopSolid: w._isSolidTile(64, 74, gc),
+      stall1Solid: w._isSolidTile(87, 74, gc),
+      stall2Solid: w._isSolidTile(92, 74, gc),
+      guardOutsideMainGate: g.x >= 68 * 16 && g.x <= 79 * 16 && guardFeetTy >= 73,
+      guardStandWalkable: !w._isSolidTile(guardLeftTx, guardFeetTy, gc) && !w._isSolidTile(guardCenterTx, guardFeetTy, gc),
+    };
+  });
+  for (const [k, v] of Object.entries(gateWalk)) {
+    if (!v) fail(`outside-gate walkability/collision failed (${k}): ${JSON.stringify(gateWalk)}`);
+  }
+
+  // Step into the FL door trigger (360, 872) -> warp to Chinese classroom (roomQ 2).
   await page.evaluate(() => {
     const pl = window.gc.world.player;
-    pl.xQ8 = 400 << 8; pl.yQ8 = 1336 << 8; pl.prevXQ8 = pl.xQ8; pl.prevYQ8 = pl.yQ8;
+    pl.xQ8 = 360 << 8; pl.yQ8 = 872 << 8; pl.prevXQ8 = pl.xQ8; pl.prevYQ8 = pl.yQ8;
   });
   st = await waitForState((x) => x.roomQ === 2, "FL door did not warp to room 2 classroom");
   await page.waitForTimeout(300);
@@ -341,7 +447,7 @@ try {
   st = await waitForState((x) => x.roomQ === 5, "classroom exit did not warp back to campus");
   await page.waitForTimeout(300);
   st = await state();
-  if (!st.player || st.player.x !== 400 || st.player.y !== 1376) {
+  if (!st.player || st.player.x !== FL_DOOR_SPAWN.x || st.player.y !== FL_DOOR_SPAWN.y) {
     fail(`exit spawn wrong: ${JSON.stringify(st.player)}`);
   }
 
@@ -356,6 +462,7 @@ try {
   }
 
   if (errors.length) fail(`console errors:\n${errors.join("\n")}`);
+  console.log("smoke artifacts:", artifactDir);
   console.log("smoke ok");
 } finally {
   await browser.close();

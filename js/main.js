@@ -932,11 +932,23 @@ function buildSprites() {
   const itemChapterSprites = [];
   for (let i = 0; i < 6; i++) itemChapterSprites.push(loadSpritePackEntry("/7", 24 + i));
 
-  const gateGuard = new Image();
-  gateGuard.src = "assets/custom/gate-guard.png";
+  const loadCustomImage = (src) => {
+    const img = new Image();
+    img.src = src;
+    return img;
+  };
+  const gateGuard = loadCustomImage("assets/custom/gate-guard.png");
+  const flBuilding = loadCustomImage("assets/custom/fl-building.png");
+  const busStop = loadCustomImage("assets/custom/bus-stop.png");
+  const foodStall1 = loadCustomImage("assets/custom/food-stall-1.png");
+  const foodStall2 = loadCustomImage("assets/custom/food-stall-2.png");
   return {
     BSprite,
     gateGuard,
+    flBuilding,
+    busStop,
+    foodStall1,
+    foodStall2,
     logo6: loadSpritePackEntry("/6", 0),
     ui9: loadSpritePackEntry("/7", 21),
     ui10: loadSpritePackEntry("/7", 22),

@@ -95,18 +95,23 @@ export const MINIGAME_SPAWNS = [
 ];
 
 // --- Custom feature: Toà Ngoại Ngữ (2 tầng, campus) + Lớp Tiếng Trung (phòng 2F, roomQ=2) ---
-// Campus building occupies the open lawn at tiles x8..42, y74..83 (south-west quad);
-// its door (tiles 24..25, row 83) warps into the NW classroom of room 2, redecorated
+// Campus building occupies the west courtyard at tiles x18..27, y46..54;
+// its door (tiles 22..23, row 54) warps into the NW classroom of room 2, redecorated
 // as the Chinese classroom (tiles x3..16, y7..15, centre aisle cols 8..9).
-export const FL_BUILDING_TILES = { x0: 8, y0: 74, x1: 42, y1: 83, doorTx: 24, doorTy: 83 };
+export const FL_BUILDING_TILES = { x0: 18, y0: 46, x1: 27, y1: 54, doorTx: 22, doorTy: 54 };
+export const FL_BUILDING_SPRITE = { x: 18 * 16, y: 728, w: 160, h: 156, sortY: 868 };
 export const CN_CLASS_TILES = { x0: 3, y0: 7, x1: 16, y1: 15, aisleX0: 8, aisleX1: 9, aisleY0: 11, teacherTx: 9, teacherTy: 10 };
 export const CN_TEACHER_ID = 91001;
 export const FL_DOOR_TRIGGER_ID = 92001;
 export const CN_EXIT_TRIGGER_ID = 92002;
-export const CAMPUS_GATE_GUARD = { x: 7 * 16, y: 67 * 16, w: 16, h: 32 };
-const CAMPUS_GUARD_IMAGE_SIZE = { w: 16, h: 32 };
+export const CAMPUS_GATE_GUARD = { x: 1098, y: 1150, w: 16, h: 32, sortY: 1182 };
+export const OUTSIDE_GATE_PROPS = [
+  { id: "busStop", spriteKey: "busStop", x: 1016, y: 1144, w: 22, h: 48, sortY: 1192, solidTiles: [[63, 74], [64, 74]] },
+  { id: "foodStall1", spriteKey: "foodStall1", x: 1384, y: 1142, w: 50, h: 52, sortY: 1194, solidTiles: [[86, 73], [87, 73], [88, 73], [89, 73], [86, 74], [87, 74], [88, 74], [89, 74]] },
+  { id: "foodStall2", spriteKey: "foodStall2", x: 1456, y: 1142, w: 50, h: 52, sortY: 1194, solidTiles: [[91, 73], [92, 73], [93, 73], [94, 73], [91, 74], [92, 74], [93, 74], [94, 74]] },
+];
 export const CN_CLASS_SPAWN = { x: 144, y: 248 };       // inside classroom, north of exit trigger
-export const FL_DOOR_SPAWN = { x: 400, y: 1376 };       // back on campus, south of door trigger
+export const FL_DOOR_SPAWN = { x: 360, y: 900 };       // back on campus, south of door trigger
 
 // Collectible counts per group [0..5] (f.c[6][9]; slot [8] = persist prop flag)
 const DEFAULT_COLLECTIBLE_CAPS = [
@@ -1516,6 +1521,7 @@ export class WorldEngine {
     this.propSprites = new Array(21).fill(null);
     this.charSprites = new Array(7).fill(null);
     this.campusGateGuard = CAMPUS_GATE_GUARD;
+    this.outsideGateProps = OUTSIDE_GATE_PROPS;
     this._guardImageLoaded = false;
     this.portraitSprites = new Array(14).fill(null);
     this.collectibleCaps = DEFAULT_COLLECTIBLE_CAPS;
@@ -1878,6 +1884,9 @@ export class WorldEngine {
     const zones = this.getCameraZones();
     this.camera.snapTo(this.player.xQ8, this.player.yQ8, true, mapW * TILE_SIZE, mapH * TILE_SIZE, zones);
     this.updateAllScreenPos();
+    for (let b = 0; b < LAYER_COUNT; b++) {
+      this.buckets[b].sort((a, c) => entitySortKey(a) - entitySortKey(c));
+    }
 
     // Trigger room BGM (f.java:744 ar[])
     const bgmId = ROOM_BGM[this.roomQ];
@@ -2336,22 +2345,19 @@ export class WorldEngine {
   }
 
   _isSolidTile(tx, ty, gc) {
-    // Custom Toà Ngoại Ngữ footprint on campus (south-west lawn): the wing is
-    // solid except the door gap on its south wall (trigger warps inside).
+    // Custom Toà Ngoại Ngữ footprint on campus (west courtyard) and outside-gate
+    // props (bus stop + food stalls): solid except the 2-tile doorway gap.
     if (this.roomQ === 5) {
-      // Wayfinding openings (parking lot -> school gate -> FL door):
-      //  - parking exit among the NW cars (tiles 9..11, 12..16)
-      //  - west lane + gate opening through the south fence (tiles 2..5, 12..86):
-      //    without this the fence rows y70..73 seal the lane and the player
-      //    feels trapped at the school gate.
-      //  - south strip along the building front (tiles 2..27, 84..86) to the door.
-      if (tx >= 9 && tx <= 11 && ty >= 12 && ty <= 16) return false;
-      if (tx >= 2 && tx <= 5 && ty >= 12 && ty <= 86) return false;
-      if (tx >= 2 && tx <= 27 && ty >= 84 && ty <= 86) return false;
       const b = FL_BUILDING_TILES;
       if (tx >= b.x0 && tx <= b.x1 && ty >= b.y0 && ty <= b.y1) {
         const isDoorGap = ty === b.y1 && tx >= b.doorTx && tx <= b.doorTx + 1;
         if (!isDoorGap) return true;
+      }
+      for (let i = 0; i < this.outsideGateProps.length; i++) {
+        const tiles = this.outsideGateProps[i].solidTiles;
+        for (let j = 0; j < tiles.length; j++) {
+          if (tx === tiles[j][0] && ty === tiles[j][1]) return true;
+        }
       }
     }
     // Custom Chinese classroom furniture in room 2 NW room: desks flank a
@@ -3819,19 +3825,9 @@ export class WorldEngine {
     // World particles (f.ad())
     this.particles.render(ctx, gc, gc?.state?.subState === 6);
 
-    // Custom FL building and gate guard on campus drawn after actors.
+    // Custom FL doorway marker on campus drawn after actors and particles.
     if (this.roomQ === 5) {
       this._renderChineseContent(ctx, gc, false);
-      const guardX = CAMPUS_GATE_GUARD.x - this.camera.camX;
-      const guardY = CAMPUS_GATE_GUARD.y - this.camera.camY;
-      const guard = gc?.sprites?.gateGuard;
-      if (guard?.complete && guard.naturalWidth === CAMPUS_GUARD_IMAGE_SIZE.w && guard.naturalHeight === CAMPUS_GUARD_IMAGE_SIZE.h &&
-          guardX + CAMPUS_GUARD_IMAGE_SIZE.w > 0 && guardX < SRC_WIDTH &&
-          guardY + CAMPUS_GUARD_IMAGE_SIZE.h > 0 && guardY < SRC_HEIGHT) {
-        this._guardImageLoaded = true;
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(guard, guardX, guardY, CAMPUS_GUARD_IMAGE_SIZE.w, CAMPUS_GUARD_IMAGE_SIZE.h);
-      }
     }
   }
 
@@ -3841,165 +3837,21 @@ export class WorldEngine {
     ctx.save();
     ctx.textBaseline = "alphabetic";
     if (!classroomOnly && this.roomQ === 5) {
-      const b = FL_BUILDING_TILES;
-      const x = b.x0 * 16 - camX;
-      const y = b.y0 * 16 - camY;
-      const w = (b.x1 - b.x0 + 1) * 16;
-      const h = (b.y1 - b.y0 + 1) * 16;
-      if (x + w > 0 && x < SRC_WIDTH && y + h > 0 && y < SRC_HEIGHT) {
-        // Two floors + roof over the lawn footprint.
-        ctx.fillStyle = "#8a4a3a";
-        ctx.fillRect(x, y, w, 26);
-        ctx.fillStyle = "#782e32";
-        ctx.fillRect(x - 4, y - 8, w + 8, 12);
-        for (let rx = x - 4; rx < x + w + 6; rx += 16) {
-          ctx.fillStyle = "#93262e";
-          ctx.fillRect(rx, y - 12, 12, 8);
-        }
-        ctx.fillStyle = "#e8d9b0";
-        ctx.fillRect(x, y + 58, w, h - 58);
-        ctx.fillStyle = "#d9c48f";
-        ctx.fillRect(x, y + 96, w, 6);
-        // Windows (2 floors)
-        ctx.fillStyle = "#9fd4e8";
-        for (let wyRow = 0; wyRow < 2; wyRow++) {
-          const wy = y + 30 + wyRow * 62;
-          for (let wx = x + 14; wx < x + w - 26; wx += 34) {
-            if (wyRow === 1 && wx > x + w / 2 - 30 && wx < x + w / 2 + 30) continue;
-            ctx.fillRect(wx, wy, 20, 24);
-            ctx.fillStyle = "#ffffff";
-            ctx.fillRect(wx, wy, 20, 3);
-            ctx.fillStyle = "#9fd4e8";
-          }
-        }
-        // Sign band between floors
-        ctx.fillStyle = "#b03a2e";
-        ctx.fillRect(x + w / 2 - 104, y + 52, 208, 22);
-        ctx.strokeStyle = "#f4e3b2";
-        ctx.strokeRect(x + w / 2 - 104, y + 52, 208, 22);
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "bold 11px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("TOÀ NGOẠI NGỮ", x + w / 2 - 34, y + 67);
-        ctx.font = "bold 13px sans-serif";
-        ctx.fillText("外语楼", x + w / 2 + 66, y + 68);
-        // Entrance door on the south wall (matches warp trigger + collision gap)
-        const dx = b.doorTx * 16 - camX;
-        const dy = b.doorTy * 16 - camY;
-        ctx.fillStyle = "#4a2c1a";
-        ctx.fillRect(dx, dy - 26, 32, 42);
-        ctx.fillStyle = "#6b4226";
-        ctx.fillRect(dx + 3, dy - 23, 26, 39);
-        ctx.fillStyle = "#5aa469";
-        ctx.fillRect(dx - 10, dy + 8, 14, 10);
-        ctx.fillRect(dx + 28, dy + 8, 14, 10);
-        ctx.font = "9px sans-serif";
-        ctx.fillStyle = "#ffffff";
-        ctx.fillText("Lớp Tiếng Trung ↑ Tầng 2", x + w / 2, y + h + 12);
-        // Wayfinding signs so players coming from north/east find the SOUTH door:
-        // the entrance is on the bottom wall of the building, not the roof side.
-        const sign = (sx, sy, label, arrow) => {
-          ctx.fillStyle = "#6b4226";
-          ctx.fillRect(sx - 3, sy - 4, 6, 24);
-          ctx.fillStyle = "#8a5a2b";
-          ctx.fillRect(sx - 62, sy - 26, 124, 22);
-          ctx.strokeStyle = "#f4e3b2";
-          ctx.strokeRect(sx - 62, sy - 26, 124, 22);
-          ctx.fillStyle = "#ffffff";
-          ctx.font = "bold 10px sans-serif";
-          ctx.fillText(label, sx, sy - 11);
-          ctx.font = "bold 12px sans-serif";
-          ctx.fillText(arrow, sx, sy + 26);
-        };
-        // East approach: go south past the east wall, then west along the south wall.
-        sign(b.x1 * 16 + 52 - camX, b.y1 * 16 - 44 - camY, "TOÀ NGOẠI NGỮ", "↓");
-        // West approach: go east along the south wall to the door.
-        sign(b.x0 * 16 - 8 - camX, b.y1 * 16 + 34 - camY, "LỐI VÀO →", "→");
-        // Pulsing marker directly above the entrance door (door centre x, south wall).
-        const bob = Math.sin((gc?.nowMs ?? performance.now()) / 280) * 3;
-        const mx = dx + 16;
-        const my = dy - 44 + bob;
+      const bob = Math.sin((gc?.state?.nowMs ?? gc?.nowMs ?? performance.now()) / 280) * 2.5;
+      const mx = FL_BUILDING_TILES.doorTx * 16 + 16 - camX;
+      const my = FL_BUILDING_TILES.doorTy * 16 - 24 + bob - camY;
+      if (mx + 10 > 0 && mx - 10 < SRC_WIDTH && my + 14 > 0 && my - 4 < SRC_HEIGHT) {
         ctx.fillStyle = "#ffd23f";
         ctx.beginPath();
-        ctx.moveTo(mx - 11, my);
-        ctx.lineTo(mx + 11, my);
-        ctx.lineTo(mx, my + 14);
+        ctx.moveTo(mx - 7, my);
+        ctx.lineTo(mx + 7, my);
+        ctx.lineTo(mx, my + 9);
         ctx.closePath();
         ctx.fill();
+        ctx.lineWidth = 1;
         ctx.strokeStyle = "#7a4a00";
         ctx.stroke();
-        ctx.textAlign = "left";
       }
-      // --- Wayfinding from parking lot (north) to FL building (south-west) ---
-      // Route (BFS-verified walkable): parking (NW cars) -> south along west lane
-      // (tile x=3) -> east along corridor y=68 -> south through hedge gap (x~69-79)
-      // -> west along south lawn (y=85-86) -> north into south door (tile 24-25,83).
-      // Signs are drawn wherever the camera is, not only near the building.
-      const wsign = (wx, wy, label, arrow) => {
-        const sx = wx - camX, sy = wy - camY;
-        if (sx < -150 || sx > SRC_WIDTH + 150 || sy < -80 || sy > SRC_HEIGHT + 80) return;
-        ctx.save();
-        ctx.textAlign = "center";
-        ctx.fillStyle = "#6b4226"; ctx.fillRect(sx - 3, sy - 2, 6, 26);
-        ctx.fillStyle = "#8a5a2b"; ctx.fillRect(sx - 78, sy - 30, 156, 26);
-        ctx.strokeStyle = "#f4e3b2"; ctx.lineWidth = 1; ctx.strokeRect(sx - 78, sy - 30, 156, 26);
-        ctx.fillStyle = "#ffffff"; ctx.font = "bold 10px sans-serif";
-        ctx.fillText(label, sx, sy - 12);
-        ctx.font = "bold 14px sans-serif"; ctx.fillStyle = "#ffd23f";
-        const bob2 = Math.sin((gc?.nowMs ?? performance.now()) / 260) * 2;
-        ctx.fillText(arrow, sx, sy + 20 + bob2);
-        ctx.restore();
-      };
-      // At the parking lot itself (cars at ~(174,192)px, tile 10,12): head south.
-      wsign(10 * 16 + 8, 13 * 16, "TOÀ NGOẠI NGỮ ↓", "↓");
-      // Halfway down the west lane (tile 3,40): keep going south.
-      wsign(3 * 16 + 8, 40 * 16, "TOÀ NGOẠI NGỮ ↓", "↓");
-      // Bottom of west lane / start of east corridor (tile 3,68): turn east.
-      wsign(4 * 16 + 8, 68 * 16, "LỐI VÀO →", "→");
-      // East corridor mid-point (tile 40,68): keep going east to the hedge gap.
-      wsign(40 * 16 + 8, 68 * 16, "LỐI VÀO →", "→");
-      // At the hedge gap (tile ~74,68): go south through the opening.
-      wsign(74 * 16 + 8, 68 * 16, "XUỐNG ↓", "↓");
-      // South lawn east end (tile 69,85): turn west toward the door.
-      wsign(69 * 16 + 8, 85 * 16, "← CỬA TÒA", "←");
-      // --- Visible sandy path: parking -> west lane -> school gate -> FL door ---
-      // Drawn here (after actors) with alpha so the route reads at a glance.
-      const pathRect = (tx0, ty0, tx1, ty1) => {
-        const px0 = tx0 * 16 - camX, py0 = ty0 * 16 - camY;
-        const pw = (tx1 - tx0 + 1) * 16, ph = (ty1 - ty0 + 1) * 16;
-        if (px0 + pw < 0 || px0 > SRC_WIDTH || py0 + ph < 0 || py0 > SRC_HEIGHT) return;
-        ctx.save();
-        ctx.globalAlpha = 0.55;
-        ctx.fillStyle = "#d9c48f";
-        ctx.fillRect(px0, py0, pw, ph);
-        ctx.globalAlpha = 0.9;
-        ctx.strokeStyle = "#a8743a";
-        ctx.strokeRect(px0 + 0.5, py0 + 0.5, pw - 1, ph - 1);
-        ctx.restore();
-      };
-      pathRect(2, 12, 5, 86);    // west lane through the school gate
-      pathRect(2, 84, 27, 86);   // south strip to the FL door
-      pathRect(9, 12, 11, 16);   // parking exit among the cars
-      // School-gate posts at the fence opening (tiles 2..5, y~70).
-      {
-        const gx0 = 2 * 16 - camX, gx1 = 6 * 16 - camX, gy = 70 * 16 - camY;
-        if (gx1 > 0 && gx0 < SRC_WIDTH && gy > -60 && gy < SRC_HEIGHT + 60) {
-          ctx.save();
-          ctx.fillStyle = "#7a3b2e";
-          ctx.fillRect(gx0 - 6, gy - 6, 10, 30);
-          ctx.fillRect(gx1 - 4, gy - 6, 10, 30);
-          ctx.fillStyle = "#93262e";
-          ctx.fillRect(gx0 - 26, gy - 16, (gx1 - gx0) + 42, 12);
-          ctx.fillStyle = "#ffffff";
-          ctx.font = "bold 9px sans-serif";
-          ctx.textAlign = "center";
-          ctx.fillText("CỔNG TRƯỜNG", (gx0 + gx1) / 2 - 2, gy - 5);
-          ctx.restore();
-        }
-      }
-      // Extra signs on the short direct route (gate -> south strip -> door).
-      wsign(4 * 16 + 8, 71 * 16, "CỔNG TRƯỜNG ↓", "↓");
-      wsign(12 * 16 + 8, 85 * 16, "LỐI VÀO →", "→");
     } else if (classroomOnly && this.roomQ === 2) {
       const c = CN_CLASS_TILES;
       const x = c.x0 * 16 - camX;
@@ -4076,15 +3928,43 @@ export class WorldEngine {
     }
   }
 
+  _drawCustomCampusSprite(ctx, gc, cs) {
+    const img = gc?.sprites?.[cs.spriteKey];
+    if (!img?.complete || img.naturalWidth !== cs.w || img.naturalHeight !== cs.h) return;
+    const dx = cs.x - this.camera.camX;
+    const dy = cs.y - this.camera.camY;
+    if (dx + cs.w <= 0 || dx >= SRC_WIDTH || dy + cs.h <= 0 || dy >= SRC_HEIGHT) return;
+    if (cs.isGuard) this._guardImageLoaded = true;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, dx, dy, cs.w, cs.h);
+  }
+
   _renderBucket(ctx, gc, b, foregroundOnly = null) {
     const list = this.buckets[b];
     const ui9 = gc?.sprites?.ui9 || null;
     // Pass 2 cutaway occluders (c.java d[][], M = 0 at c.java:665)
     const occluderRects = [];
     const pass2 = b === 1;
+    const customSprites = b === 1 && this.roomQ === 5
+      ? [
+          { spriteKey: "flBuilding", ...FL_BUILDING_SPRITE },
+          { spriteKey: "gateGuard", ...this.campusGateGuard, isGuard: true },
+          ...this.outsideGateProps,
+        ].sort((a, c) => a.sortY - c.sortY)
+      : null;
+    let customIdx = 0;
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
-      if (e.hidden || e.type === -1 || !this._isOnScreen(e)) continue;
+      if (e.type === -1) continue;
+      if (customSprites) {
+        while (
+          customIdx < customSprites.length &&
+          (e.depthW > 100 || (e.depthW === 100 && roundQ8(e.yQ8) >= customSprites[customIdx].sortY))
+        ) {
+          this._drawCustomCampusSprite(ctx, gc, customSprites[customIdx++]);
+        }
+      }
+      if (e.hidden || !this._isOnScreen(e)) continue;
       const sx = Math.round(e.screenX);
       const sy = Math.round(e.screenY);
 
@@ -4213,6 +4093,11 @@ export class WorldEngine {
         }
         default:
           break;
+      }
+    }
+    if (customSprites) {
+      while (customIdx < customSprites.length) {
+        this._drawCustomCampusSprite(ctx, gc, customSprites[customIdx++]);
       }
     }
 
