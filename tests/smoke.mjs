@@ -224,7 +224,8 @@ try {
   // Decode every shipped track in Chromium and verify the selected format/gain.
   const trackChecks = await page.evaluate(async () => {
     const audio = window.gc.audio;
-    const upgraded = new Set([0, 2, 3, 4, 8]);
+    const upgraded = new Set([0, 1, 2, 3, 4, 8, 14, 15, 16]);
+    const minDurations = new Map([[1, 10], [14, 18], [15, 14], [16, 18]]);
     const tracks = [];
     for (let id = 0; id < 17; id++) {
       const buffer = await audio._loadBuffer(id);
@@ -236,6 +237,7 @@ try {
         url: audio.getLoadedUrl(id),
         gain: audio.loadedGains[id],
         upgraded: upgraded.has(id),
+        minDuration: minDurations.get(id) ?? 40,
       });
     }
     return tracks;
@@ -246,7 +248,7 @@ try {
       if (!track.url?.endsWith(`track_${String(track.id).padStart(2, "0")}.mp3`)) {
         fail(`upgraded track ${track.id} did not load its MP3: ${JSON.stringify(track)}`);
       }
-      if (track.channels !== 2 || track.duration <= 40 || Math.abs(track.gain - 0.42) > 0.001) {
+      if (track.channels !== 2 || track.duration <= track.minDuration || Math.abs(track.gain - 0.42) > 0.001) {
         fail(`upgraded track ${track.id} metadata/gain mismatch: ${JSON.stringify(track)}`);
       }
     } else if (!track.url?.endsWith(`track_${String(track.id).padStart(2, "0")}.wav`) || track.gain !== 1) {
