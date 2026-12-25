@@ -3,7 +3,7 @@
 // NarrativeEngine (DiaVm + ScriptVm + DialogUi), UiMenus, and all 7 Minigames.
 
 import { PackStore } from "./pack_loader.js";
-import { BSprite, BitmapFont } from "./bsprite.js";
+import { BSprite, BitmapFont, ANCHOR_HCENTER, ANCHOR_TOP } from "./bsprite.js";
 import { GameAudio } from "./audio.js";
 import { TilemapEngine } from "./tilemap.js";
 import {
@@ -933,23 +933,21 @@ function buildSprites() {
   const itemChapterSprites = [];
   for (let i = 0; i < 6; i++) itemChapterSprites.push(loadSpritePackEntry("/7", 24 + i));
 
-  const loadCustomImage = (src) => {
+  const loadCustomImage = (file) => {
     const img = new Image();
-    img.src = src;
+    img.src = `assets/custom/${file}`;
     return img;
   };
-  const gateGuard = loadCustomImage("assets/custom/gate-guard.png");
-  const flBuilding = loadCustomImage("assets/custom/fl-building.png");
-  const busStop = loadCustomImage("assets/custom/bus-stop.png");
-  const foodStall1 = loadCustomImage("assets/custom/food-stall-1.png");
-  const foodStall2 = loadCustomImage("assets/custom/food-stall-2.png");
+
   return {
     BSprite,
-    gateGuard,
-    flBuilding,
-    busStop,
-    foodStall1,
-    foodStall2,
+    gateGuard: loadCustomImage("gate-guard.png"),
+    flBuilding: loadCustomImage("fl-building.png"),
+    busStop: loadCustomImage("bus-stop.png"),
+    foodStall1: loadCustomImage("food-stall-1.png"),
+    foodStall2: loadCustomImage("food-stall-2.png"),
+    campusSign: loadCustomImage("campus-sign.png"),
+    cnClassroomBoard: loadCustomImage("cn-classroom-board.png"),
     logo6: loadSpritePackEntry("/6", 0),
     ui9: loadSpritePackEntry("/7", 21),
     ui10: loadSpritePackEntry("/7", 22),
@@ -1249,15 +1247,21 @@ function renderFrame() {
 
   if (runtimeOverlays.toastMs > 0 && runtimeOverlays.toastText) {
     // f.java:6742-6753 H() — black then 1052784 bar at y=49/50, font a[1] pal 4 at y=60.
-    // No invented panel at (50,14); star-bar at y=14 stays clear.
-    const lines = String(runtimeOverlays.toastText).split("\n");
-    const eW = 18 + lines.length * 14;
+    // Wrap long ASCII campus labels within the 400px canvas while keeping the original short-toast layout.
+    const font = gc.sprites?.font1;
+    const lines = String(runtimeOverlays.toastText).split("\n").flatMap((line) => {
+      if (!font?.wrapText) return [line];
+      return font.wrapText(line, 380).map((wrapped) => wrapped.text);
+    });
+    const lineStep = 14;
+    // Reserve one full line-step below the last top-anchored line so multi-line toasts stay inside the bar.
+    const eW = 18 + (lines.length + 1) * lineStep;
     ctx.fillStyle = "#000000";
     ctx.fillRect(0, 49, 400, eW + 2);
     ctx.fillStyle = "#101070";
     ctx.fillRect(0, 50, 400, eW);
     lines.forEach((line, i) => {
-      gc.sprites?.font1?.drawString?.(ctx, line, 200, 60 + i * 14, 4, 6);
+      font?.drawString?.(ctx, line, 200, 60 + i * lineStep, 4, ANCHOR_HCENTER | ANCHOR_TOP);
     });
   }
 

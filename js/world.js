@@ -96,23 +96,65 @@ export const MINIGAME_SPAWNS = [
 ];
 
 // --- Custom feature: Toà Ngoại Ngữ (2 tầng, campus) + Lớp Tiếng Trung (phòng 2F, roomQ=2) ---
-// Campus building occupies the west courtyard at tiles x18..27, y46..54;
-// its door (tiles 22..23, row 54) warps into the NW classroom of room 2, redecorated
-// as the Chinese classroom (tiles x3..16, y7..15, centre aisle cols 8..9).
-export const FL_BUILDING_TILES = { x0: 18, y0: 46, x1: 27, y1: 54, doorTx: 22, doorTy: 54 };
-export const FL_BUILDING_SPRITE = { x: 18 * 16, y: 728, w: 160, h: 156, sortY: 868 };
-export const CN_CLASS_TILES = { x0: 3, y0: 7, x1: 16, y1: 15, aisleX0: 8, aisleX1: 9, aisleY0: 11, teacherTx: 9, teacherTy: 10 };
+// Campus building occupies the west brick plaza at tiles x19..30, y46..58 (collision y47..58);
+// its door (tiles 24..25, row 58) warps into the NW classroom of room 2, with original furniture
+// collisions and the custom chalkboard asset at (102, 22).
+export const FL_BUILDING_TILES = { x0: 19, y0: 47, x1: 30, y1: 58, doorTx: 24, doorTy: 58 };
+export const FL_BUILDING_SPRITE = { x: 304, y: 736, w: 192, h: 208, sortY: 926 };
+export const CN_CLASS_TILES = { x0: 1, y0: 6, x1: 17, y1: 17, teacherTx: 7, teacherTy: 8 };
+export const CN_CLASS_BOARD = { x: 102, y: 22, w: 100, h: 51 };
 export const CN_TEACHER_ID = 91001;
 export const FL_DOOR_TRIGGER_ID = 92001;
 export const CN_EXIT_TRIGGER_ID = 92002;
-export const CAMPUS_GATE_GUARD = { x: 1098, y: 1150, w: 16, h: 32, sortY: 1182 };
+export const CAMPUS_GATE_GUARD = { x: 1104, y: 1152, w: 16, h: 32, sortY: 1184, solidTiles: [[69, 73]] };
 export const OUTSIDE_GATE_PROPS = [
-  { id: "busStop", spriteKey: "busStop", x: 1016, y: 1144, w: 22, h: 48, sortY: 1192, solidTiles: [[63, 74], [64, 74]] },
-  { id: "foodStall1", spriteKey: "foodStall1", x: 1384, y: 1142, w: 50, h: 52, sortY: 1194, solidTiles: [[86, 73], [87, 73], [88, 73], [89, 73], [86, 74], [87, 74], [88, 74], [89, 74]] },
-  { id: "foodStall2", spriteKey: "foodStall2", x: 1456, y: 1142, w: 50, h: 52, sortY: 1194, solidTiles: [[91, 73], [92, 73], [93, 73], [94, 73], [91, 74], [92, 74], [93, 74], [94, 74]] },
+  { id: "busStop", spriteKey: "busStop", x: 1024, y: 1142, w: 22, h: 48, sortY: 1190, solidTiles: [[64, 74]] },
+  { id: "foodStall1", spriteKey: "foodStall1", x: 1392, y: 1140, w: 54, h: 56, sortY: 1196, solidTiles: [[87, 73], [88, 73], [89, 73], [87, 74], [88, 74], [89, 74]] },
+  { id: "foodStall2", spriteKey: "foodStall2", x: 1472, y: 1140, w: 54, h: 56, sortY: 1196, solidTiles: [[92, 73], [93, 73], [94, 73], [92, 74], [93, 74], [94, 74]] },
 ];
-export const CN_CLASS_SPAWN = { x: 144, y: 248 };       // inside classroom, north of exit trigger
-export const FL_DOOR_SPAWN = { x: 360, y: 900 };       // back on campus, south of door trigger
+export const CAMPUS_SIGNS = [
+  {
+    id: "flSign",
+    spriteKey: "campusSign",
+    x: 496,
+    y: 910,
+    w: 24,
+    h: 30,
+    sortY: 940,
+    flipX: true,
+    solidTiles: [[31, 58]],
+    message: "Foreign Language Bldg (2F) - Chinese Class",
+  },
+  {
+    id: "gateInsideSign",
+    spriteKey: "campusSign",
+    x: 1044,
+    y: 1050,
+    w: 24,
+    h: 30,
+    sortY: 1080,
+    flipX: true,
+    solidTiles: [[65, 66], [66, 66]],
+    message: "West Quad: Foreign Language & Theater",
+  },
+];
+export const CN_CLASS_SPAWN = { x: 224, y: 266 };       // inside classroom, north of door 01 exit trigger
+export const FL_DOOR_SPAWN = { x: 400, y: 956 };        // back on campus, south of FL door trigger
+
+const ROOM5_CUSTOM_SOLID_TILES = new Set(
+  [CAMPUS_GATE_GUARD, ...OUTSIDE_GATE_PROPS, ...CAMPUS_SIGNS]
+    .flatMap((p) => p.solidTiles || [])
+    .map(([tx, ty]) => `${tx},${ty}`),
+);
+
+const CAMPUS_RENDER_ITEMS = [
+  { id: "flBuilding", spriteKey: "flBuilding", ...FL_BUILDING_SPRITE, flipX: false },
+  ...CAMPUS_SIGNS,
+  { id: "gateGuard", spriteKey: "gateGuard", ...CAMPUS_GATE_GUARD, flipX: false },
+  ...OUTSIDE_GATE_PROPS.map((p) => ({ ...p, flipX: false })),
+]
+  .map((item) => ({ ...item, sortKey: (100 << 20) + (item.sortY << 10) + item.x }))
+  .sort((a, b) => a.sortKey - b.sortKey);
 
 // Collectible counts per group [0..5] (f.c[6][9]; slot [8] = persist prop flag)
 const DEFAULT_COLLECTIBLE_CAPS = [
@@ -1522,6 +1564,7 @@ export class WorldEngine {
     this.propSprites = new Array(21).fill(null);
     this.charSprites = new Array(7).fill(null);
     this.campusGateGuard = CAMPUS_GATE_GUARD;
+    this.campusSigns = CAMPUS_SIGNS;
     this.outsideGateProps = OUTSIDE_GATE_PROPS;
     this._guardImageLoaded = false;
     this.portraitSprites = new Array(14).fill(null);
@@ -1882,13 +1925,11 @@ export class WorldEngine {
     const mapH = this._mapHeightTiles(gc);
     this.pathfinder.configure(mapW, mapH, (tx, ty) => this._isSolidTile(tx, ty, gc));
 
-    // Snap camera cleanly onto player
+    // Snap camera cleanly onto player and pre-sort buckets so frame 0 renders in depth order.
     const zones = this.getCameraZones();
     this.camera.snapTo(this.player.xQ8, this.player.yQ8, true, mapW * TILE_SIZE, mapH * TILE_SIZE, zones);
+    this._sortBuckets();
     this.updateAllScreenPos();
-    for (let b = 0; b < LAYER_COUNT; b++) {
-      this.buckets[b].sort((a, c) => entitySortKey(a) - entitySortKey(c));
-    }
 
     // Trigger room BGM (f.java:744 ar[]), with custom BGM inside the Chinese classroom.
     this._lastInChineseClassroom = this.isInChineseClassroom();
@@ -1941,7 +1982,7 @@ export class WorldEngine {
       if (door) this._classifyEntity(door);
     } else if (this.roomQ === 2) {
       const tx = CN_CLASS_TILES.teacherTx * 16 + 8;
-      const ty = CN_CLASS_TILES.teacherTy * 16;
+      const ty = CN_CLASS_TILES.teacherTy * 16 + 12;
       const teacherArgs = [4, CN_TEACHER_ID, tx, ty, 3, 1, 0, 8, 0, 2, 1, 0, 8, 0, 0, 0, 0, -1, 0, -1, -1, -1, 0, 0, 0, 0];
       const teacher = this.spawnEntity(1, teacherArgs, gc);
       if (teacher) {
@@ -1950,10 +1991,14 @@ export class WorldEngine {
         teacher.c[5] = 1; // interact-slot gate (case 4 requires c[5] > 0 || c[6] > 0)
         this._classifyEntity(teacher);
       }
-      const exitSouth = this.spawnEntity(1, [56, CN_EXIT_TRIGGER_ID, CN_CLASS_TILES.aisleX0 * 16, 256, 1, 32, 16, 5, FL_DOOR_SPAWN.x, FL_DOOR_SPAWN.y, 0, 0, 1], gc);
-      if (exitSouth) this._classifyEntity(exitSouth);
-      const exitAisle = this.spawnEntity(1, [56, CN_EXIT_TRIGGER_ID + 1, 208, 304, 1, 32, 64, 5, FL_DOOR_SPAWN.x, FL_DOOR_SPAWN.y, 0, 0, 1], gc);
-      if (exitAisle) this._classifyEntity(exitAisle);
+      const exitDoor = this.spawnEntity(1, [56, CN_EXIT_TRIGGER_ID, 208, 288, 1, 32, 48, 5, FL_DOOR_SPAWN.x, FL_DOOR_SPAWN.y, 0, 0, 1], gc);
+      if (exitDoor) this._classifyEntity(exitDoor);
+    }
+  }
+
+  _sortBuckets() {
+    for (let b = 0; b < LAYER_COUNT; b++) {
+      this.buckets[b].sort((a, c) => entitySortKey(a) - entitySortKey(c));
     }
   }
 
@@ -2353,30 +2398,24 @@ export class WorldEngine {
   }
 
   _isSolidTile(tx, ty, gc) {
-    // Custom Toà Ngoại Ngữ footprint on campus (west courtyard) and outside-gate
-    // props (bus stop + food stalls): solid except the 2-tile doorway gap.
+    // Custom Toà Ngoại Ngữ footprint on campus (west brick plaza) and campus props/signs.
     if (this.roomQ === 5) {
       const b = FL_BUILDING_TILES;
       if (tx >= b.x0 && tx <= b.x1 && ty >= b.y0 && ty <= b.y1) {
         const isDoorGap = ty === b.y1 && tx >= b.doorTx && tx <= b.doorTx + 1;
         if (!isDoorGap) return true;
       }
-      for (let i = 0; i < this.outsideGateProps.length; i++) {
-        const tiles = this.outsideGateProps[i].solidTiles;
-        for (let j = 0; j < tiles.length; j++) {
-          if (tx === tiles[j][0] && ty === tiles[j][1]) return true;
-        }
-      }
+      if (ROOM5_CUSTOM_SOLID_TILES.has(`${tx},${ty}`)) return true;
     }
-    // Custom Chinese classroom furniture in room 2 NW room: desks flank a
-    // central aisle (cols 8-9) that leads south to the exit triggers.
+    // Custom Chinese classroom furniture in room 2 NW room matching original pixel desks/podium.
     if (this.roomQ === 2) {
       const c = CN_CLASS_TILES;
-      if (tx >= c.x0 && tx <= c.x1 && ty >= c.y0 && ty <= c.y1) {
-        const inAisle = tx >= c.aisleX0 && tx <= c.aisleX1 && ty >= c.aisleY0;
-        const teacherCell = tx === c.teacherTx && ty === c.teacherTy;
-        if (!inAisle || teacherCell) return true;
-      }
+      const isPodium = tx >= 9 && tx <= 11 && ty >= 7 && ty <= 8;
+      const isDeskRow = ty === 10 || ty === 13 || ty === 15;
+      const isLeftDesk = isDeskRow && tx >= 2 && tx <= 5;
+      const isRightDesk = isDeskRow && tx >= 9 && tx <= 12;
+      const isTeacher = tx === c.teacherTx && ty === c.teacherTy;
+      if (isPodium || isLeftDesk || isRightDesk || isTeacher) return true;
     }
     if (gc?.tilemap && typeof gc.tilemap.isSolidTile === "function") {
       return gc.tilemap.isSolidTile(tx, ty);
@@ -2543,6 +2582,13 @@ export class WorldEngine {
         if (clickedNpc && fastHypotQ8(this.player.xQ8, this.player.yQ8, clickedNpc.xQ8, clickedNpc.yQ8) <= 14000) {
           this.faceEntityToward(this.player, clickedNpc);
           this._interactWith(clickedNpc, gc);
+          return;
+        }
+        const clickedSign = this._findClickedCampusSign(wx, wy);
+        if (clickedSign && this._distToCampusSign(clickedSign) <= 48) {
+          this.tapActive = false;
+          this.inputDirMask = 0;
+          this._interactWithCampusSign(clickedSign, gc);
           return;
         }
         const stx = this.getPlayerTileX();
@@ -3406,7 +3452,53 @@ export class WorldEngine {
       if (!target) continue;
       if (this._interactWith(target, gc)) return true;
     }
+    const sign = this._findNearbyCampusSign(34);
+    if (sign) return this._interactWithCampusSign(sign, gc);
     return false;
+  }
+
+  _distToCampusSign(sign) {
+    if (!this.player || !sign) return Infinity;
+    const cx = sign.x + sign.w / 2;
+    const cy = sign.y + sign.h / 2;
+    return Math.hypot(this.getPlayerPxX() - cx, this.getPlayerPxY() - cy);
+  }
+
+  _findNearbyCampusSign(maxDist = 34) {
+    if (this.roomQ !== 5 || !this.player) return null;
+    let best = null;
+    let bestDist = maxDist;
+    for (const sign of CAMPUS_SIGNS) {
+      const d = this._distToCampusSign(sign);
+      if (d <= bestDist) {
+        best = sign;
+        bestDist = d;
+      }
+    }
+    return best;
+  }
+
+  _findClickedCampusSign(wx, wy) {
+    if (this.roomQ !== 5 || !this.player) return null;
+    for (const sign of CAMPUS_SIGNS) {
+      if (wx >= sign.x - 8 && wx <= sign.x + sign.w + 8 &&
+          wy >= sign.y - 8 && wy <= sign.y + sign.h + 8) {
+        return sign;
+      }
+    }
+    return null;
+  }
+
+  _interactWithCampusSign(sign, gc) {
+    if (!this.player || !sign) return false;
+    const dx = (sign.x + sign.w / 2) - this.getPlayerPxX();
+    const dy = (sign.y + sign.h / 2) - this.getPlayerPxY();
+    if (Math.abs(dx) > Math.abs(dy)) this.facingMask = dx < 0 ? DIR_LEFT : DIR_RIGHT;
+    else if (dy !== 0) this.facingMask = dy < 0 ? DIR_UP : DIR_DOWN;
+    this._updatePlayerAnim(this.player);
+    gc?.audio?.play(11, false);
+    gc?.showToast?.(sign.message, 2400);
+    return true;
   }
 
   _interactWith(target, gc) {
@@ -3822,12 +3914,14 @@ export class WorldEngine {
     // Entities bucket 0 (bg effects/rain)
     this._renderBucket(ctx, gc, 0);
 
-    // Custom Chinese classroom floor/desks must be under actors (room 2 only).
-    if (this.roomQ === 2) this._renderChineseContent(ctx, gc, true);
-
     // Overlay p=10 is y-sorted with props (c.java:681-690, 2021-2036). Trees with
     // larger y draw after the overlay; do not blit the whole overlay over c[6]==0.
     this._renderBucket(ctx, gc, 1);
+
+    // Room 2 NW chalkboard panel (drawn after bucket 1 so props don't cover it; north wall ends at y=96).
+    if (this.roomQ === 2) {
+      this._renderChineseClassroomBoard(ctx, gc);
+    }
 
     // Inactive p=52 room fog rectangles (c.java:700-725)
     if (this.player) {
@@ -3842,82 +3936,60 @@ export class WorldEngine {
     // World particles (f.ad())
     this.particles.render(ctx, gc, gc?.state?.subState === 6);
 
-    // Custom FL doorway marker on campus drawn after actors and particles.
+    // Small bobbing door arrow above Toà Ngoại Ngữ entrance on campus.
     if (this.roomQ === 5) {
-      this._renderChineseContent(ctx, gc, false);
+      this._renderChineseContent(ctx, gc);
     }
   }
 
-  _renderChineseContent(ctx, gc, classroomOnly = false) {
-    const camX = this.camera.camX;
-    const camY = this.camera.camY;
-    ctx.save();
-    ctx.textBaseline = "alphabetic";
-    if (!classroomOnly && this.roomQ === 5) {
-      const bob = Math.sin((gc?.state?.nowMs ?? gc?.nowMs ?? performance.now()) / 280) * 2.5;
-      const mx = FL_BUILDING_TILES.doorTx * 16 + 16 - camX;
-      const my = FL_BUILDING_TILES.doorTy * 16 - 24 + bob - camY;
-      if (mx + 10 > 0 && mx - 10 < SRC_WIDTH && my + 14 > 0 && my - 4 < SRC_HEIGHT) {
-        ctx.fillStyle = "#ffd23f";
-        ctx.beginPath();
-        ctx.moveTo(mx - 7, my);
-        ctx.lineTo(mx + 7, my);
-        ctx.lineTo(mx, my + 9);
-        ctx.closePath();
-        ctx.fill();
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = "#7a4a00";
-        ctx.stroke();
-      }
-    } else if (classroomOnly && this.roomQ === 2) {
-      const c = CN_CLASS_TILES;
-      const x = c.x0 * 16 - camX;
-      const y = c.y0 * 16 - camY;
-      const w = (c.x1 - c.x0 + 1) * 16;
-      const h = (c.y1 - c.y0 + 1) * 16;
-      if (x + w > 0 && x < SRC_WIDTH && y + h > 0 && y < SRC_HEIGHT) {
-        // Warm classroom floor over the NW room.
-        ctx.fillStyle = "#c9a06a";
-        ctx.fillRect(x, y, w, h);
-        ctx.strokeStyle = "rgba(120,80,40,0.55)";
-        for (let lx = x; lx <= x + w; lx += 16) {
-          ctx.beginPath(); ctx.moveTo(lx, y); ctx.lineTo(lx, y + h); ctx.stroke();
-        }
-        // Blackboard with Hanzi at the north wall.
-        ctx.fillStyle = "#274434";
-        ctx.fillRect(x + 22, y + 6, w - 44, 34);
-        ctx.strokeStyle = "#8a5a2b";
-        ctx.strokeRect(x + 22, y + 6, w - 44, 34);
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "bold 15px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("中文课  ·  汉语", x + w / 2, y + 27);
-        // Red banners flanking the board.
-        ctx.fillStyle = "#c0392b";
-        ctx.fillRect(x + 4, y + 6, 14, 44);
-        ctx.fillRect(x + w - 18, y + 6, 14, 44);
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "bold 11px sans-serif";
-        ctx.fillText("学", x + 11, y + 26);
-        ctx.fillText("习", x + w - 11, y + 26);
-        // Desks/chairs matching the solid tiles either side of the aisle.
-        for (let ty = c.y0; ty <= c.y1; ty++) {
-          for (let tx = c.x0; tx <= c.x1; tx++) {
-            const inAisle = tx >= c.aisleX0 && tx <= c.aisleX1 && ty >= c.aisleY0;
-            if (inAisle || (tx === c.teacherTx && ty === c.teacherTy)) continue;
-            const dxp = tx * 16 - camX;
-            const dyp = ty * 16 - camY;
-            ctx.fillStyle = "#7a4a22";
-            ctx.fillRect(dxp + 1, dyp + 4, 14, 9);
-            ctx.fillStyle = "#a8743a";
-            ctx.fillRect(dxp + 1, dyp + 4, 14, 3);
-            ctx.fillStyle = "#3e5a78";
-            ctx.fillRect(dxp + 3, dyp + 13, 10, 3);
-          }
-        }
-        ctx.textAlign = "left";
-      }
+  _renderChineseClassroomBoard(ctx, gc) {
+    const board = gc?.sprites?.cnClassroomBoard;
+    if (!board?.complete || board.naturalWidth !== CN_CLASS_BOARD.w || board.naturalHeight !== CN_CLASS_BOARD.h) return;
+    const dx = CN_CLASS_BOARD.x - this.camera.camX;
+    const dy = CN_CLASS_BOARD.y - this.camera.camY;
+    if (dx + CN_CLASS_BOARD.w <= 0 || dx >= SRC_WIDTH || dy + CN_CLASS_BOARD.h <= 0 || dy >= SRC_HEIGHT) return;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(board, dx, dy, CN_CLASS_BOARD.w, CN_CLASS_BOARD.h);
+  }
+
+  _drawCustomCampusItem(ctx, gc, item) {
+    const img = gc?.sprites?.[item.spriteKey];
+    if (!img?.complete || img.naturalWidth !== item.w || img.naturalHeight !== item.h) return;
+    const dx = item.x - this.camera.camX;
+    const dy = item.y - this.camera.camY;
+    if (dx + item.w <= 0 || dx >= SRC_WIDTH || dy + item.h <= 0 || dy >= SRC_HEIGHT) return;
+    if (item.id === "gateGuard") this._guardImageLoaded = true;
+    ctx.imageSmoothingEnabled = false;
+    if (item.flipX) {
+      ctx.save();
+      ctx.translate(dx + item.w, dy);
+      ctx.scale(-1, 1);
+      ctx.drawImage(img, 0, 0, item.w, item.h);
+      ctx.restore();
+    } else {
+      ctx.drawImage(img, dx, dy, item.w, item.h);
     }
+  }
+
+  _renderChineseContent(ctx, gc) {
+    if (this.roomQ !== 5) return;
+    const dx = FL_BUILDING_TILES.doorTx * 16 - this.camera.camX;
+    const dy = FL_BUILDING_TILES.doorTy * 16 - this.camera.camY;
+    const bob = Math.sin((gc?.state?.nowMs ?? gc?.nowMs ?? performance.now()) / 280) * 2.5;
+    const mx = dx + 16;
+    const my = dy - 46 + bob;
+    if (mx + 10 <= 0 || mx - 10 >= SRC_WIDTH || my + 12 <= 0 || my >= SRC_HEIGHT) return;
+    ctx.save();
+    ctx.fillStyle = "#ffd23f";
+    ctx.strokeStyle = "#7a4a00";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(mx - 6, my);
+    ctx.lineTo(mx + 6, my);
+    ctx.lineTo(mx, my + 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -3945,43 +4017,24 @@ export class WorldEngine {
     }
   }
 
-  _drawCustomCampusSprite(ctx, gc, cs) {
-    const img = gc?.sprites?.[cs.spriteKey];
-    if (!img?.complete || img.naturalWidth !== cs.w || img.naturalHeight !== cs.h) return;
-    const dx = cs.x - this.camera.camX;
-    const dy = cs.y - this.camera.camY;
-    if (dx + cs.w <= 0 || dx >= SRC_WIDTH || dy + cs.h <= 0 || dy >= SRC_HEIGHT) return;
-    if (cs.isGuard) this._guardImageLoaded = true;
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(img, dx, dy, cs.w, cs.h);
-  }
-
   _renderBucket(ctx, gc, b, foregroundOnly = null) {
     const list = this.buckets[b];
     const ui9 = gc?.sprites?.ui9 || null;
     // Pass 2 cutaway occluders (c.java d[][], M = 0 at c.java:665)
     const occluderRects = [];
     const pass2 = b === 1;
-    const customSprites = b === 1 && this.roomQ === 5
-      ? [
-          { spriteKey: "flBuilding", ...FL_BUILDING_SPRITE },
-          { spriteKey: "gateGuard", ...this.campusGateGuard, isGuard: true },
-          ...this.outsideGateProps,
-        ].sort((a, c) => a.sortY - c.sortY)
-      : null;
+    const customItems = (pass2 && this.roomQ === 5) ? CAMPUS_RENDER_ITEMS : null;
     let customIdx = 0;
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       if (e.type === -1) continue;
-      if (customSprites) {
-        while (
-          customIdx < customSprites.length &&
-          (e.depthW > 100 || (e.depthW === 100 && roundQ8(e.yQ8) >= customSprites[customIdx].sortY))
-        ) {
-          this._drawCustomCampusSprite(ctx, gc, customSprites[customIdx++]);
+      if (e.hidden || !this._isOnScreen(e)) continue;
+      if (customItems) {
+        const eKey = entitySortKey(e);
+        while (customIdx < customItems.length && customItems[customIdx].sortKey <= eKey) {
+          this._drawCustomCampusItem(ctx, gc, customItems[customIdx++]);
         }
       }
-      if (e.hidden || !this._isOnScreen(e)) continue;
       const sx = Math.round(e.screenX);
       const sy = Math.round(e.screenY);
 
@@ -4112,9 +4165,9 @@ export class WorldEngine {
           break;
       }
     }
-    if (customSprites) {
-      while (customIdx < customSprites.length) {
-        this._drawCustomCampusSprite(ctx, gc, customSprites[customIdx++]);
+    if (customItems) {
+      while (customIdx < customItems.length) {
+        this._drawCustomCampusItem(ctx, gc, customItems[customIdx++]);
       }
     }
 
