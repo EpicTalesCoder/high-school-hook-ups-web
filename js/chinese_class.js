@@ -267,7 +267,13 @@ export class ForeignLanguageQuiz {
     this.pencilAFrame = 0;
     this.pencilFrameMs = 0;
     this.earnedXp = 0;
-    this.questions = (this.course.questions || CHINESE_QUESTIONS).map((q) => {
+    const sourceQuestions = this.course.questions || CHINESE_QUESTIONS;
+    if (!Array.isArray(sourceQuestions) || sourceQuestions.length === 0) {
+      this.active = false;
+      this._gc = null;
+      return false;
+    }
+    this.questions = sourceQuestions.map((q) => {
       const order = shuffle(q.options.map((_, i) => i));
       return {
         hanzi: q.hanzi,
@@ -296,7 +302,7 @@ export class ForeignLanguageQuiz {
 
   _previewEarnedXp(gc) {
     const prev = this.getProgress(gc);
-    const perQ = this.course.xpPerCorrect || 20;
+    const perQ = this.course.xpPerCorrect ?? 20;
     return Math.max(0, this.score * perQ - (prev.bestScore || 0) * perQ);
   }
 
@@ -421,6 +427,10 @@ export class ForeignLanguageQuiz {
 
     if (this.phase === "quiz") {
       this.elapsedMs = Math.min(QUIZ_TIME_LIMIT_MS, this.elapsedMs + dtMs);
+      if (this.elapsedMs >= QUIZ_TIME_LIMIT_MS) {
+        this.phase = "done";
+        return;
+      }
       const q = this.currentQuestion();
       if (!q) return;
       if (inp.upP) {

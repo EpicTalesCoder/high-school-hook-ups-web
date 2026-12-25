@@ -9,6 +9,48 @@ import {
   OUTSIDE_GATE_PROPS,
 } from "../js/world.js";
 import { CUSTOM_BGM_CHINESE_CLASSROOM } from "../js/audio.js";
+import { ForeignLanguageQuiz, CHINESE_QUESTIONS } from "../js/chinese_class.js";
+
+function assertChineseQuizEdgeCases() {
+  const empty = new ForeignLanguageQuiz({ questions: [] });
+  const emptyGc = { save: {}, setSubState() {}, world: {}, audio: {} };
+  if (empty.start(emptyGc) || empty.isActive()) {
+    throw new Error("empty language course should not start a stuck quiz");
+  }
+
+  const timed = new ForeignLanguageQuiz({ questions: CHINESE_QUESTIONS });
+  const timedGc = {
+    input: { aP: true },
+    save: {},
+    setSubState() {},
+    world: { getRoomBgmTrack: () => -1 },
+    audio: { play() {} },
+  };
+  if (!timed.start(timedGc)) throw new Error("valid language course did not start");
+  timed.phase = "quiz";
+  timed.update(timedGc, 60_000);
+  if (timed.phase !== "done" || timed.score !== 0) {
+    throw new Error(`quiz accepted an answer after timeout: phase=${timed.phase} score=${timed.score}`);
+  }
+
+  let xpAwarded = 0;
+  const noXp = new ForeignLanguageQuiz({
+    questions: CHINESE_QUESTIONS,
+    xpPerCorrect: 0,
+  });
+  noXp.questions = CHINESE_QUESTIONS;
+  noXp.score = 1;
+  noXp._finish({
+    save: {},
+    audio: { play() {} },
+    saveGame() {},
+    showToast() {},
+    world: { reputation: { addXp: (amount) => { xpAwarded += amount; } } },
+  });
+  if (xpAwarded !== 0) throw new Error(`xpPerCorrect=0 awarded ${xpAwarded} XP`);
+}
+
+assertChineseQuizEdgeCases();
 
 const PORT = Number(process.env.SMOKE_PORT || 8765);
 const BASE = `http://127.0.0.1:${PORT}/`;
