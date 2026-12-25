@@ -932,8 +932,11 @@ function buildSprites() {
   const itemChapterSprites = [];
   for (let i = 0; i < 6; i++) itemChapterSprites.push(loadSpritePackEntry("/7", 24 + i));
 
+  const gateGuard = new Image();
+  gateGuard.src = "assets/custom/gate-guard.png";
   return {
     BSprite,
+    gateGuard,
     logo6: loadSpritePackEntry("/6", 0),
     ui9: loadSpritePackEntry("/7", 21),
     ui10: loadSpritePackEntry("/7", 22),

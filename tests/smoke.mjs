@@ -206,16 +206,50 @@ try {
   await page.waitForTimeout(400);
   st = await state();
   if (st.roomQ !== 5) fail(`chinese flow: expected campus room 5, got ${st.roomQ}`);
+  // Frame the outside gate for a real render-placement assertion and visual artifact.
+  await page.evaluate(() => {
+    const w = window.gc.world;
+    const pl = w.player;
+    pl.xQ8 = 176 << 8; pl.yQ8 = 1120 << 8; pl.prevXQ8 = pl.xQ8; pl.prevYQ8 = pl.yQ8;
+    w.camera.locked = true;
+    w.camera.xQ8 = 0; w.camera.yQ8 = 960 << 8;
+    const ctx = document.querySelector("#screen").getContext("2d");
+    const original = ctx.drawImage.bind(ctx);
+    w._guardDrawRecord = null;
+    ctx.drawImage = (...args) => {
+      const img = args[0];
+      if (img?.src?.endsWith("/assets/custom/gate-guard.png")) w._guardDrawRecord = { x: args[1], y: args[2], w: args[3], h: args[4], expectedX: w.campusGateGuard.x - w.camera.camX, expectedY: w.campusGateGuard.y - w.camera.camY };
+      return original(...args);
+    };
+  });
+  await page.waitForTimeout(250);
+  await page.locator("#screen").screenshot({ path: "/tmp/campus-gate-guard-visual.png" });
+  const guardDraw = await page.evaluate(() => {
+    const w = window.gc.world;
+    const result = w._guardDrawRecord;
+    w.camera.locked = false;
+    return result;
+  });
+  if (!guardDraw || guardDraw.x !== guardDraw.expectedX || guardDraw.y !== guardDraw.expectedY || guardDraw.x < 0 || guardDraw.y < 0 || guardDraw.x + guardDraw.w > 400 || guardDraw.y + guardDraw.h > 240 || guardDraw.w !== 16 || guardDraw.h !== 32) {
+    fail(`guard rendered outside-gate placement wrong: ${JSON.stringify(guardDraw)}`);
+  }
   const flSolid = await page.evaluate(() => {
     const w = window.gc.world;
+    const guard = window.gc.sprites?.gateGuard;
     return {
       wall: w._isSolidTile(10, 76, window.gc),
       doorGap: w._isSolidTile(24, 83, window.gc),
       doorFound: !!w.triggerList.find((t) => t.id === 92001),
+      guardAtOutsideGate: w.campusGateGuard?.x === 7 * 16 && w.campusGateGuard?.y === 67 * 16,
+      guardWalkable: !w._isSolidTile(7, 67, window.gc),
+      guardArtLoaded: guard?.complete && guard.naturalWidth === 16 && guard.naturalHeight === 32,
     };
   });
   if (!flSolid.wall || flSolid.doorGap || !flSolid.doorFound) {
     fail(`FL building collision/door wrong: ${JSON.stringify(flSolid)}`);
+  }
+  if (!flSolid.guardAtOutsideGate || !flSolid.guardWalkable || !flSolid.guardArtLoaded) {
+    fail(`campus guard placement/art wrong: ${JSON.stringify(flSolid)}`);
   }
   // Route from the parking lot (NW cars) to the FL door must be walkable:
   // west lane + school-gate opening in the south fence + south strip to door.
@@ -233,7 +267,7 @@ try {
   for (const [k, v] of Object.entries(routeSolid)) {
     if (v) fail(`campus route tile unexpectedly solid: ${k} ${JSON.stringify(routeSolid)}`);
   }
-  await page.screenshot({ path: "docs/audit/chinese_01_campus_building.png" });
+  await page.screenshot({ path: process.env.SMOKE_ARTIFACT_DIR ? `${process.env.SMOKE_ARTIFACT_DIR}/chinese_01_campus_building.png` : "docs/audit/chinese_01_campus_building.png" });
   // Step into the door trigger -> warp to Chinese classroom (roomQ 2).
   await page.evaluate(() => {
     const pl = window.gc.world.player;
@@ -251,7 +285,7 @@ try {
   if (!teacherInfo || teacherInfo.hidden || teacherInfo.spriteIdx < 0) {
     fail(`chinese teacher missing/invalid: ${JSON.stringify(teacherInfo)}`);
   }
-  await page.screenshot({ path: "docs/audit/chinese_02_classroom.png" });
+  await page.screenshot({ path: process.env.SMOKE_ARTIFACT_DIR ? `${process.env.SMOKE_ARTIFACT_DIR}/chinese_02_classroom.png` : "docs/audit/chinese_02_classroom.png" });
   // Dismiss any entry dialog, stand south of the teacher in the aisle, interact (A).
   for (let i = 0; i < 20; i++) {
     st = await state();
@@ -265,7 +299,7 @@ try {
   await page.waitForTimeout(450);
   await press("Enter", 250);
   st = await waitForState((x) => x.cn?.active, "talking to Chinese teacher did not start the lesson");
-  await page.screenshot({ path: "docs/audit/chinese_03_lesson_intro.png" });
+  await page.screenshot({ path: process.env.SMOKE_ARTIFACT_DIR ? `${process.env.SMOKE_ARTIFACT_DIR}/chinese_03_lesson_intro.png` : "docs/audit/chinese_03_lesson_intro.png" });
   // Intro pages (3) then quiz: answer every question correctly via getCorrectIndex.
   for (let i = 0; i < 3; i++) await press("Enter", 200);
   st = await waitForState((x) => x.cn?.phase === "quiz", "lesson did not reach quiz phase");
@@ -281,7 +315,7 @@ try {
     await press("Enter", 200);
     await page.waitForTimeout(1250); // feedback (1000ms) -> next question / done
     st = await state();
-    if (qi === 0) await page.screenshot({ path: "docs/audit/chinese_04_quiz.png" });
+    if (qi === 0) await page.screenshot({ path: process.env.SMOKE_ARTIFACT_DIR ? `${process.env.SMOKE_ARTIFACT_DIR}/chinese_04_quiz.png` : "docs/audit/chinese_04_quiz.png" });
   }
   st = await waitForState((x) => x.cn?.phase === "done", "lesson did not reach done phase");
   if (st.cn.score !== 5) fail(`expected perfect score 5, got ${st.cn.score}`);
