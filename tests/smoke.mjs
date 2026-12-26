@@ -201,6 +201,7 @@ const browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "
 const page = await browser.newPage({ viewport: { width: 900, height: 700 } });
 const assetRequests = [];
 const assetResponses = [];
+const failedAssetRequests = [];
 const isSiteAsset = (url) => url.origin === BASE.slice(0, -1) &&
   (url.pathname === "/style.css" || url.pathname.startsWith("/js/") || url.pathname.startsWith("/assets/"));
 page.on("request", (request) => {
@@ -210,6 +211,10 @@ page.on("request", (request) => {
 page.on("response", (response) => {
   const url = new URL(response.url());
   if (isSiteAsset(url)) assetResponses.push({ url, status: response.status() });
+});
+page.on("requestfailed", (request) => {
+  const url = new URL(request.url());
+  if (isSiteAsset(url)) failedAssetRequests.push(`${url}: ${request.failure()?.errorText || "request failed"}`);
 });
 page.on("console", (msg) => {
   if (msg.type() === "error") errors.push(msg.text());
@@ -390,7 +395,7 @@ try {
     networkVersionChecks.versions.length === 1 &&
     networkVersionChecks.versions[0] === entryVersionChecks.entryVersion;
   const failedAssetResponses = assetResponses.filter(({ status }) => status < 200 || status >= 400);
-  const failedAssetRequests = failedAssetResponses.map(({ url, status }) => `${status} ${url}`);
+  const failedAssetResponseDetails = failedAssetResponses.map(({ url, status }) => `${status} ${url}`);
   const responsePaths = new Set(assetResponses.map(({ url }) => url.pathname));
   const customImagePaths = [
     "/assets/custom/gate-guard.png",
@@ -419,6 +424,7 @@ try {
     (expectDeployVersion && sourceCheckoutVersion) ||
     networkVersionChecks.requestCount === 0 ||
     (!sourceNetworkVersionsOk && !deployedNetworkVersionsOk) ||
+    failedAssetResponseDetails.length > 0 ||
     failedAssetRequests.length > 0 ||
     missingCustomImages.length > 0 ||
     manifestLookupChecks.version !== 1 ||
@@ -429,7 +435,7 @@ try {
     !manifestLookupChecks.imageKeysCanonical ||
     !manifestLookupChecks.fileKeysCanonical
   ) {
-    fail(`entry/network cache version wrong: ${JSON.stringify({ entryVersionChecks, networkVersionChecks, failedAssetRequests, missingCustomImages, manifestLookupChecks })}`);
+    fail(`entry/network cache version wrong: ${JSON.stringify({ entryVersionChecks, networkVersionChecks, failedAssetResponseDetails, failedAssetRequests, missingCustomImages, manifestLookupChecks })}`);
   }
 
   const canvasTouchChecks = await page.evaluate(() => {
@@ -1448,6 +1454,9 @@ try {
     await page.waitForTimeout(200);
   }
 
+  if (failedAssetRequests.length) {
+    fail(`asset requests failed during smoke: ${failedAssetRequests.join("\n")}`);
+  }
   if (errors.length) fail(`console errors:\n${errors.join("\n")}`);
   console.log(`smoke artifacts: ${artifactDir}`);
   console.log("smoke ok");
