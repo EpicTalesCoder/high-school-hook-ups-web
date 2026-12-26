@@ -228,6 +228,84 @@ page.on("requestfailed", (request) => {
   }
 });
 
+function getFailedAssetResponseDetails(responses = assetResponses) {
+  return responses
+    .filter(({ status }) => status < 200 || status >= 400)
+    .map(({ url, status }) => `${status} ${url}`);
+}
+
+async function assertDelayedAssetResponsesRejectedByDrain() {
+  const probes = [
+    { path: "/assets/__smoke_probe__/late-404.png", status: 404 },
+    { path: "/assets/__smoke_probe__/late-503.png", status: 503 },
+  ].map((probe) => ({ ...probe, url: new URL(probe.path, BASE) }));
+  const probePaths = new Set(probes.map(({ path }) => path));
+  const responseStart = assetResponses.length;
+  const originalWaitForTimeout = page.waitForTimeout.bind(page);
+  let delayedRequestsStarted = false;
+  let delayedFetchResults = [];
+  let drainError = "";
+  try {
+    for (const probe of probes) {
+      await page.route(probe.url.toString(), async (route) => {
+        await delay(75);
+        await route.fulfill({ status: probe.status, contentType: "image/png", body: "probe" });
+      });
+    }
+
+    // Start requests only after the drain's full 500 ms stability wait has completed.
+    page.waitForTimeout = async (...args) => {
+      const result = await originalWaitForTimeout(...args);
+      if (!delayedRequestsStarted && args[0] === 500) {
+        delayedRequestsStarted = true;
+        delayedFetchResults = await page.evaluate(async (urls) => Promise.all(urls.map(async (url) => {
+          try {
+            const response = await fetch(url, { cache: "no-store" });
+            await response.text();
+            return { url, status: response.status };
+          } catch (error) {
+            return { url, error: String(error?.message || error) };
+          }
+        })), probes.map(({ url }) => url.toString()));
+      }
+      return result;
+    };
+
+    try {
+      await drainSiteAssetRequests();
+    } catch (error) {
+      drainError = String(error?.message || error);
+    }
+
+    const probeResponses = assetResponses.slice(responseStart).filter(({ url }) => probePaths.has(url.pathname));
+    if (
+      !delayedRequestsStarted || delayedFetchResults.length !== probes.length ||
+      delayedFetchResults.some(({ status }) => !probes.some((probe) => probe.status === status)) ||
+      probeResponses.length !== probes.length ||
+      probes.some(({ path, status }) => !probeResponses.some((response) => response.status === status && response.url.pathname === path)) ||
+      !drainError.includes("asset responses failed during smoke:") ||
+      probes.some(({ path, status }) => !drainError.includes(`${status} ${new URL(path, BASE)}`))
+    ) {
+      fail(`late asset response was not rejected by final drain: ${JSON.stringify({ delayedRequestsStarted, delayedFetchResults, probeResponses, drainError })}`);
+    }
+  } finally {
+    page.waitForTimeout = originalWaitForTimeout;
+    for (let i = assetResponses.length - 1; i >= 0; i--) {
+      if (probePaths.has(assetResponses[i].url.pathname)) assetResponses.splice(i, 1);
+    }
+    for (let i = assetRequests.length - 1; i >= 0; i--) {
+      if (probePaths.has(assetRequests[i].pathname)) assetRequests.splice(i, 1);
+    }
+    for (const [request, { url }] of pendingAssetRequests) {
+      if (probePaths.has(url.pathname)) pendingAssetRequests.delete(request);
+    }
+    for (let i = failedAssetRequests.length - 1; i >= 0; i--) {
+      if (probes.some(({ path }) => failedAssetRequests[i].includes(path))) failedAssetRequests.splice(i, 1);
+    }
+    await Promise.all(probes.map(({ url }) => page.unroute(url.toString()).catch(() => {})));
+  }
+}
+
 async function drainSiteAssetRequests() {
   let drained = false;
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -246,9 +324,13 @@ async function drainSiteAssetRequests() {
   if (failedAssetRequests.length) {
     fail(`asset requests failed during smoke: ${failedAssetRequests.join("\n")}`);
   }
+  const failedAssetResponses = getFailedAssetResponseDetails();
+  if (failedAssetResponses.length) {
+    fail(`asset responses failed during smoke: ${failedAssetResponses.join("\n")}`);
+  }
 }
 page.on("console", (msg) => {
-  if (msg.type() === "error") errors.push(msg.text());
+  if (msg.type() === "error" && !msg.location().url.includes("/assets/__smoke_probe__/")) errors.push(msg.text());
 });
 page.on("pageerror", (err) => errors.push(`PAGEERROR: ${err.message}`));
 
@@ -395,6 +477,7 @@ try {
   await failurePage.close();
 
   await page.goto(BASE, { waitUntil: "networkidle", timeout: 60000 });
+  await assertDelayedAssetResponsesRejectedByDrain();
   await page.evaluate(() => localStorage.clear());
   await page.reload({ waitUntil: "networkidle" });
   await page.waitForFunction(() => window.gc && window.gc.sprites, { timeout: 30000 });
