@@ -823,12 +823,14 @@ try {
       }
       return origDrawCustom(c, g, item);
     };
-    const playerSprite = w.charSprites[w.player.spriteIdx];
-    const origDrawAnimFrame = playerSprite?.drawAnimFrame?.bind(playerSprite);
-    if (origDrawAnimFrame) {
-      playerSprite.drawAnimFrame = (...args) => {
+    for (const sprite of new Set(w.charSprites.filter(Boolean))) {
+      const origDrawAnimFrame = sprite.drawAnimFrame?.bind(sprite);
+      if (!origDrawAnimFrame) continue;
+      sprite.drawAnimFrame = (...args) => {
         const spy = window._smokeSpy;
-        if (spy?._recordOrder && spy._inBucket1 && args[0] === ctx && w.player && !w.player.hidden && w.player.type !== -1) {
+        const playerArch = w.disguiseToggle ? 2 : w.player?.spriteIdx;
+        if (spy?._recordOrder && spy._inBucket1 && args[0] === ctx &&
+            sprite === w.charSprites[playerArch] && w.player && !w.player.hidden && w.player.type !== -1) {
           spy.order.push("player");
         }
         return origDrawAnimFrame(...args);
@@ -871,17 +873,22 @@ try {
   });
 
   // 1) Room 5 inside campus: Toà Ngoại Ngữ + flSign placement, zero fillText, collisions.
-  await page.evaluate(({ spawnX, spawnY }) => {
+  await page.evaluate(({ spawnX, spawnY, cameraX, cameraY }) => {
     const w = window.gc.world;
     const pl = w.player;
     pl.xQ8 = spawnX << 8; pl.yQ8 = spawnY << 8; pl.prevXQ8 = pl.xQ8; pl.prevYQ8 = pl.yQ8;
     w.camera.locked = true;
-    w.camera.xQ8 = 168 << 8; w.camera.yQ8 = 690 << 8;
+    w.camera.xQ8 = cameraX << 8; w.camera.yQ8 = cameraY << 8;
     window._smokeSpy.draws = [];
     window._smokeSpy.fillTextCalls = [];
     window._smokeSpy.order = [];
     window._smokeSpy.active = true;
-  }, { spawnX: FL_DOOR_SPAWN.x, spawnY: FL_DOOR_SPAWN.y });
+  }, {
+    spawnX: FL_DOOR_SPAWN.x,
+    spawnY: FL_DOOR_SPAWN.y,
+    cameraX: FL_BUILDING_SPRITE.x - 120,
+    cameraY: FL_BUILDING_SPRITE.y - 24,
+  });
   await page.waitForTimeout(250);
   await page.locator("#screen").screenshot({ path: screenshotPath("campus_01_fl_inside.png") });
   await page.screenshot({ path: screenshotPath("chinese_01_campus_building.png") });
@@ -905,7 +912,7 @@ try {
     fail(`campus-sign.png (flSign) draw mismatch: ${JSON.stringify(flSignDraw)}`);
   }
 
-  const campusChecks = await page.evaluate((b) => {
+  const campusChecks = await page.evaluate(({ b, signTiles }) => {
     const w = window.gc.world;
     const gc = window.gc;
     return {
@@ -914,23 +921,25 @@ try {
       flDoorLeft: w._isSolidTile(b.doorTx, b.doorTy, gc),
       flDoorRight: w._isSolidTile(b.doorTx + 1, b.doorTy, gc),
       flBehindRoof: w._isSolidTile(b.doorTx, b.y0 - 1, gc),
-      oldOutsideFlSpot: w._isSolidTile(10, 76, gc),
-      eastWalkwayClear: !w._isSolidTile(b.x1 + 1, b.y1, gc) && !w._isSolidTile(b.x1 + 2, b.y1, gc) && !w._isSolidTile(b.x1 + 3, b.y1, gc),
-      flSignSolid: w._isSolidTile(31, 58, gc),
+      oldWestPathClear: !w._isSolidTile(10, 76, gc),
+      leftPassageClear: !w._isSolidTile(10, 40, gc) && !w._isSolidTile(10, 41, gc) && !w._isSolidTile(10, 42, gc),
+      southApproachClear: !w._isSolidTile(b.doorTx, b.y1 + 1, gc) && !w._isSolidTile(b.doorTx + 1, b.y1 + 1, gc),
+      flSignSolid: signTiles.every(([tx, ty]) => w._isSolidTile(tx, ty, gc)),
+      flSignApproachClear: !w._isSolidTile(signTiles[0][0], signTiles[0][1] + 2, gc),
       gateInsideSignSolid: w._isSolidTile(65, 66, gc) && w._isSolidTile(66, 66, gc),
       gateInsidePathClear: !w._isSolidTile(65, 65, gc) && !w._isSolidTile(66, 65, gc) && !w._isSolidTile(67, 65, gc),
       doorTrigger: w.triggerList.find((t) => t.id === 92001)
         ? { x: w.triggerList.find((t) => t.id === 92001).xQ8 >> 8, y: w.triggerList.find((t) => t.id === 92001).yQ8 >> 8 }
         : null,
     };
-  }, FL_BUILDING_TILES);
+  }, { b: FL_BUILDING_TILES, signTiles: flSignSpec.solidTiles });
   if (!campusChecks.flWall || !campusChecks.flWallSouth || campusChecks.flDoorLeft || campusChecks.flDoorRight || campusChecks.flBehindRoof) {
     fail(`FL inside-campus collision/door wrong: ${JSON.stringify(campusChecks)}`);
   }
-  if (campusChecks.oldOutsideFlSpot) {
-    fail(`Old outside-gate FL building tile (10,76) is still solid: ${JSON.stringify(campusChecks)}`);
+  if (!campusChecks.oldWestPathClear) {
+    fail(`Old west-passage tile (10,76) became solid: ${JSON.stringify(campusChecks)}`);
   }
-  if (!campusChecks.eastWalkwayClear || !campusChecks.flSignSolid || !campusChecks.gateInsideSignSolid || !campusChecks.gateInsidePathClear) {
+  if (!campusChecks.leftPassageClear || !campusChecks.southApproachClear || !campusChecks.flSignSolid || !campusChecks.flSignApproachClear || !campusChecks.gateInsideSignSolid || !campusChecks.gateInsidePathClear) {
     fail(`Campus sign/building path tiles wrong: ${JSON.stringify(campusChecks)}`);
   }
   if (!campusChecks.doorTrigger || campusChecks.doorTrigger.x !== FL_BUILDING_TILES.doorTx * 16 ||
@@ -943,9 +952,9 @@ try {
     const gc = window.gc;
     const approaches = [
       ["north", b.doorTx, b.y0 - 2],
-      ["west", b.x0 - 4, b.doorTy - 4],
-      ["east", b.x1 + 4, b.doorTy - 4],
-      ["south", b.doorTx, b.y1 + 6],
+      ["west", b.x0 - 5, b.doorTy - 2],
+      ["east", b.x1 + 3, b.doorTy - 2],
+      ["south", b.doorTx, b.y1 + 2],
     ];
     const routeChecks = [];
     const mapW = w._mapWidthTiles(gc);
@@ -985,20 +994,22 @@ try {
     fail(`FL door approach route blocked: ${JSON.stringify(flDoorApproaches)}`);
   }
 
-  // Y-sort check 1: player standing behind FL building (y=744 < sortY=926) draws BEFORE flBuilding,
-  // even with a freed entity slot (type === -1, depthW: 999) present at the front of buckets[1].
-  await page.evaluate(() => {
+  // Y-sort check 1: player behind FL building draws BEFORE flBuilding,
+  // even with a freed entity slot (type === -1, depthW: 999) at the front of buckets[1].
+  await page.evaluate((buildingSprite) => {
     const w = window.gc.world;
     const pl = w.player;
-    pl.xQ8 = 400 << 8; pl.yQ8 = 744 << 8; pl.prevXQ8 = pl.xQ8; pl.prevYQ8 = pl.yQ8;
+    pl.xQ8 = (buildingSprite.x + 80) << 8; pl.yQ8 = (30 * 16 + 8) << 8; pl.prevXQ8 = pl.xQ8; pl.prevYQ8 = pl.yQ8;
     w.camera.locked = true;
-    w.camera.xQ8 = 220 << 8; w.camera.yQ8 = 700 << 8;
+    w.camera.xQ8 = (buildingSprite.x - 120) << 8; w.camera.yQ8 = (buildingSprite.y - 40) << 8;
+    w._sortBuckets();
+    w.updateAllScreenPos();
     w._smokeDummyFreed = { type: -1, depthW: 999, xQ8: 0, yQ8: 0, hidden: false, screenX: 0, screenY: 0 };
     w.buckets[1].unshift(w._smokeDummyFreed);
     window._smokeSpy.order = [];
     window._smokeSpy.active = true;
     window._smokeSpy.captureOrderOnce = true;
-  });
+  }, FL_BUILDING_SPRITE);
   await page.waitForTimeout(200);
   const behindOrder = await page.evaluate(() => {
     const w = window.gc.world;
@@ -1013,6 +1024,31 @@ try {
   const idxFlBehind = behindOrder.indexOf("flBuilding");
   if (idxPlayerBehind < 0 || idxFlBehind < 0 || idxPlayerBehind >= idxFlBehind) {
     fail(`Y-sort behind FL building wrong (expected player before flBuilding): ${JSON.stringify(behindOrder)}`);
+  }
+
+  // Y-sort check 1b: player in front of the FL building draws AFTER it.
+  await page.evaluate((buildingSprite) => {
+    const w = window.gc.world;
+    const pl = w.player;
+    pl.xQ8 = (buildingSprite.x + 80) << 8; pl.yQ8 = (buildingSprite.sortY + 24) << 8; pl.prevXQ8 = pl.xQ8; pl.prevYQ8 = pl.yQ8;
+    pl.flags |= 1;
+    w.camera.locked = true;
+    w.camera.xQ8 = (buildingSprite.x - 120) << 8;
+    w.camera.yQ8 = (buildingSprite.y - 40) << 8;
+    window._smokeSpy.order = [];
+    window._smokeSpy.active = true;
+    window._smokeSpy.captureOrderOnce = true;
+  }, FL_BUILDING_SPRITE);
+  await page.waitForTimeout(200);
+  const frontFlOrder = await page.evaluate(() => {
+    window._smokeSpy.active = false;
+    window.gc.world.camera.locked = false;
+    return window._smokeSpy.order;
+  });
+  const idxFlFront = frontFlOrder.indexOf("flBuilding");
+  const idxPlayerFront = frontFlOrder.indexOf("player");
+  if (idxFlFront < 0 || idxPlayerFront < 0 || idxFlFront >= idxPlayerFront) {
+    fail(`Y-sort in front of FL building wrong (expected flBuilding before player): ${JSON.stringify(frontFlOrder)}`);
   }
 
   // 2) Room 5 outside main gate: bus stop, gate guard, gateInsideSign, food stall 1 & 2, collisions & walkways.
@@ -1060,6 +1096,7 @@ try {
   const stall1Prop = OUTSIDE_GATE_PROPS.find((p) => p.id === "foodStall1");
   const stall2Prop = OUTSIDE_GATE_PROPS.find((p) => p.id === "foodStall2");
   const gateSignSpec = CAMPUS_SIGNS.find((s) => s.id === "gateInsideSign");
+  const expectedGateSignMessage = "East Campus: Foreign Language Building (2F Chinese Class)";
   const busStopDraw = gateLeftCapture.draws.find((d) => d.file === "bus-stop.png");
   const guardDraw = gateLeftCapture.draws.find((d) => d.file === "gate-guard.png");
   const gateSignDraw = gateLeftCapture.draws.find((d) => d.file === "campus-sign.png");
@@ -1112,8 +1149,8 @@ try {
     return window._smokeSpy.order;
   });
   const idxStallFront = frontOrder.indexOf("foodStall1");
-  const idxPlayerFront = frontOrder.indexOf("player");
-  if (idxStallFront < 0 || idxPlayerFront < 0 || idxStallFront >= idxPlayerFront) {
+  const idxPlayerGateFront = frontOrder.indexOf("player");
+  if (idxStallFront < 0 || idxPlayerGateFront < 0 || idxStallFront >= idxPlayerGateFront) {
     fail(`Y-sort in front of foodStall1 wrong (expected foodStall1 before player): ${JSON.stringify(frontOrder)}`);
   }
 
@@ -1141,7 +1178,7 @@ try {
 
   // Interact with flSign (keyboard + click) and gateInsideSign (keyboard from brick path (1056, 1046)),
   // then capture campus_04_sign_toast.png while the bitmap-font toast is visible on screen.
-  await page.evaluate(() => {
+  await page.evaluate(({ signTileX, signTileY }) => {
     const gc = window.gc;
     const origShowToast = gc.showToast;
     window._lastToast = null;
@@ -1151,9 +1188,11 @@ try {
     };
     const w = gc.world;
     const pl = w.player;
-    pl.xQ8 = 508 << 8; pl.yQ8 = 952 << 8; pl.prevXQ8 = pl.xQ8; pl.prevYQ8 = pl.yQ8;
+    pl.xQ8 = (signTileX * 16 + 12) << 8;
+    pl.yQ8 = ((signTileY + 2) * 16) << 8;
+    pl.prevXQ8 = pl.xQ8; pl.prevYQ8 = pl.yQ8;
     w.facingMask = 2304; // facing south initially
-  });
+  }, { signTileX: flSignSpec.solidTiles[0][0], signTileY: flSignSpec.solidTiles[0][1] });
   await page.waitForTimeout(160);
   await press("Enter", 220);
   const flSignKeyRes = await page.evaluate(() => ({
@@ -1167,16 +1206,21 @@ try {
     fail(`flSign interact did not face player UP toward sign: ${JSON.stringify(flSignKeyRes)}`);
   }
 
-  await page.evaluate(() => {
+  const flSignClick = { x: flSignSpec.x + flSignSpec.w / 2, y: flSignSpec.y + flSignSpec.h / 2 };
+  const flSignCamera = { x: flSignSpec.x - 180, y: flSignSpec.y - 110 };
+  await page.evaluate(({ playerX, playerY, cameraX, cameraY }) => {
     window._lastToast = null;
     const w = window.gc.world;
     const pl = w.player;
-    pl.xQ8 = 524 << 8; pl.yQ8 = 932 << 8; pl.prevXQ8 = pl.xQ8; pl.prevYQ8 = pl.yQ8;
+    pl.xQ8 = playerX << 8; pl.yQ8 = playerY << 8; pl.prevXQ8 = pl.xQ8; pl.prevYQ8 = pl.yQ8;
     w.camera.locked = true;
-    w.camera.xQ8 = 320 << 8; w.camera.yQ8 = 800 << 8;
-  });
+    w.camera.xQ8 = cameraX << 8; w.camera.yQ8 = cameraY << 8;
+  }, { playerX: flSignClick.x + 32, playerY: flSignClick.y + 32, cameraX: flSignCamera.x, cameraY: flSignCamera.y });
   await page.waitForTimeout(120);
-  await page.mouse.click(box.x + ((508 - 320) / 400) * box.width, box.y + ((925 - 800) / 240) * box.height);
+  await page.mouse.click(
+    box.x + ((flSignClick.x - flSignCamera.x) / 400) * box.width,
+    box.y + ((flSignClick.y - flSignCamera.y) / 240) * box.height,
+  );
   await page.waitForTimeout(200);
   const flSignClickRes = await page.evaluate(() => {
     window.gc.world.camera.locked = false;
@@ -1205,14 +1249,17 @@ try {
       facingMask: window.gc.world.facingMask,
     };
   });
-  if (!gateSignKeyRes.toast || gateSignKeyRes.toast.msg !== gateSignSpec.message) {
+  if (gateSignSpec.message !== expectedGateSignMessage) {
+    fail(`gateInsideSign wayfinding message changed: expected ${JSON.stringify(expectedGateSignMessage)}, got ${JSON.stringify(gateSignSpec.message)}`);
+  }
+  if (!gateSignKeyRes.toast || gateSignKeyRes.toast.msg !== expectedGateSignMessage) {
     fail(`gateInsideSign keyboard interact did not show expected toast: ${JSON.stringify(gateSignKeyRes)}`);
   }
   if (gateSignKeyRes.facingMask !== 2304) {
     fail(`gateInsideSign interact did not face player DOWN toward sign: ${JSON.stringify(gateSignKeyRes)}`);
   }
 
-  // 3) Real ArrowUp walk from FL_DOOR_SPAWN (360, 900) into trigger 92001 -> warp to Room 2 Chinese classroom.
+  // 3) Real ArrowUp walk from the current FL_DOOR_SPAWN into trigger 92001 -> warp to Room 2 Chinese classroom.
   await page.evaluate(({ x, y }) => {
     const w = window.gc.world;
     const pl = w.player;
@@ -1414,7 +1461,7 @@ try {
   if (st.audio?.bgmTrack !== CUSTOM_BGM_CHINESE_CLASSROOM || !st.audio?.hasBgmSource) {
     fail(`Chinese lesson completion stopped classroom BGM: ${JSON.stringify(st.audio)}`);
   }
-  // Exit classroom via door 01 trigger -> back to campus FL_DOOR_SPAWN (400, 956).
+  // Exit classroom via door 01 trigger -> back to the current campus FL_DOOR_SPAWN.
   await page.evaluate(() => {
     const pl = window.gc.world.player;
     pl.xQ8 = 224 << 8; pl.yQ8 = 296 << 8; pl.prevXQ8 = pl.xQ8; pl.prevYQ8 = pl.yQ8;
