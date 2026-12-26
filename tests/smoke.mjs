@@ -202,20 +202,51 @@ const page = await browser.newPage({ viewport: { width: 900, height: 700 } });
 const assetRequests = [];
 const assetResponses = [];
 const failedAssetRequests = [];
+const pendingAssetRequests = new Map();
+let assetRequestGeneration = 0;
 const isSiteAsset = (url) => url.origin === BASE.slice(0, -1) &&
   (url.pathname === "/style.css" || url.pathname.startsWith("/js/") || url.pathname.startsWith("/assets/"));
 page.on("request", (request) => {
   const url = new URL(request.url());
-  if (isSiteAsset(url)) assetRequests.push(url);
+  if (isSiteAsset(url)) {
+    assetRequests.push(url);
+    pendingAssetRequests.set(request, { url, generation: ++assetRequestGeneration });
+  }
 });
 page.on("response", (response) => {
   const url = new URL(response.url());
   if (isSiteAsset(url)) assetResponses.push({ url, status: response.status() });
 });
+page.on("requestfinished", (request) => {
+  pendingAssetRequests.delete(request);
+});
 page.on("requestfailed", (request) => {
   const url = new URL(request.url());
-  if (isSiteAsset(url)) failedAssetRequests.push(`${url}: ${request.failure()?.errorText || "request failed"}`);
+  if (isSiteAsset(url)) {
+    failedAssetRequests.push(`${url}: ${request.failure()?.errorText || "request failed"}`);
+    pendingAssetRequests.delete(request);
+  }
 });
+
+async function drainSiteAssetRequests() {
+  let drained = false;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await page.waitForLoadState("networkidle", { timeout: 10000 }).catch(() => {});
+    const generationAfterIdle = assetRequestGeneration;
+    await page.waitForTimeout(500);
+    if (pendingAssetRequests.size === 0 && generationAfterIdle === assetRequestGeneration) {
+      drained = true;
+      break;
+    }
+  }
+  if (!drained) {
+    const pendingUrls = [...pendingAssetRequests.values()].map(({ url }) => String(url));
+    fail(`site asset requests did not reach terminal states: ${JSON.stringify(pendingUrls)}`);
+  }
+  if (failedAssetRequests.length) {
+    fail(`asset requests failed during smoke: ${failedAssetRequests.join("\n")}`);
+  }
+}
 page.on("console", (msg) => {
   if (msg.type() === "error") errors.push(msg.text());
 });
@@ -425,7 +456,6 @@ try {
     networkVersionChecks.requestCount === 0 ||
     (!sourceNetworkVersionsOk && !deployedNetworkVersionsOk) ||
     failedAssetResponseDetails.length > 0 ||
-    failedAssetRequests.length > 0 ||
     missingCustomImages.length > 0 ||
     manifestLookupChecks.version !== 1 ||
     !manifestLookupChecks.includesEnemyFontPack ||
@@ -1454,9 +1484,7 @@ try {
     await page.waitForTimeout(200);
   }
 
-  if (failedAssetRequests.length) {
-    fail(`asset requests failed during smoke: ${failedAssetRequests.join("\n")}`);
-  }
+  await drainSiteAssetRequests();
   if (errors.length) fail(`console errors:\n${errors.join("\n")}`);
   console.log(`smoke artifacts: ${artifactDir}`);
   console.log("smoke ok");
