@@ -1,0 +1,1326 @@
+{
+  "meta": {
+    "title": "HUHS QA Diagrams & Feature Map",
+    "baseline": "origin/main (e6c7447)",
+    "updated": "2026-12-27",
+    "room5SizeTiles": [
+      212,
+      92
+    ],
+    "room5SizePx": [
+      3392,
+      1472
+    ],
+    "tileSize": 16,
+    "harnessControls": [
+      {
+        "id": "spatialBootNewGameLena",
+        "status": "PASS",
+        "note": "UI New Game thật, 22 bước, freeRoam=true"
+      },
+      {
+        "id": "wallBlockControl_room5",
+        "status": "PASS",
+        "note": "tile (20,54), tiến 14px rồi bị chặn"
+      },
+      {
+        "id": "identityNegativeControls",
+        "status": "PASS",
+        "note": "disguise=true, sprint=true, crown=true"
+      },
+      {
+        "id": "zeroRuntimePageErrorsAndAsset4xx",
+        "status": "PASS",
+        "note": "pageErrors=0, failedAssets=0, consoleErrors=0"
+      }
+    ]
+  },
+  "kpi": {
+    "total": 125,
+    "pass": 38,
+    "fail": 11,
+    "triage": 3,
+    "untested": 73,
+    "decidedPct": 39.2,
+    "findingsFull": 35,
+    "inconclusiveFinal": 1
+  },
+  "links": {
+    "driveDocsFolder": "https://drive.google.com/drive/folders/1iKEISOb8O7UAsHDLhbPtBJCf4DzR8tzQ",
+    "driveExcel": "https://drive.google.com/file/d/1IsJR3q6VOul4d-8mVY2CRflPRTwE7BKs/view",
+    "driveDocx": "https://drive.google.com/file/d/1i4K8Ip5xI8dSiDgGfZGmMdX3lMW0mVo-/view",
+    "driveSynthesis": "https://drive.google.com/file/d/1PYRjdsBZvWmr5VnfxyCepO-cZge0Lo_M/view",
+    "driveBugSignatures": "https://drive.google.com/file/d/1XEpd52-bU73_jjmuBuE_YJyEVhpcp5ZI/view",
+    "drivePatrolFull": "https://drive.google.com/file/d/13sUSk1Aq50rOey1bcETHTRIA3EGBAi03/view",
+    "drivePatrolFinal": "https://drive.google.com/file/d/1gWO044LDpzmVxbp2iUAZMwdKiUvnCL87/view",
+    "driveVideosFolder": "https://drive.google.com/drive/folders/1E5aCIUuL21TT_MPtXvRHCpAYBUHr5vez",
+    "driveVideoR5": "https://drive.google.com/file/d/1I2xmT-O5ndNAkB8WMGX5NfBHokspFNXh/view"
+  },
+  "modules": [
+    {
+      "name": "1. Boot & Loading",
+      "total": 8,
+      "pass": 5,
+      "fail": 0,
+      "triage": 0,
+      "untested": 3,
+      "skipped": 0,
+      "pct": 62.5
+    },
+    {
+      "name": "2. Menus & Save",
+      "total": 16,
+      "pass": 4,
+      "fail": 0,
+      "triage": 0,
+      "untested": 12,
+      "skipped": 0,
+      "pct": 25.0
+    },
+    {
+      "name": "3. World & Navigation",
+      "total": 14,
+      "pass": 1,
+      "fail": 0,
+      "triage": 0,
+      "untested": 13,
+      "skipped": 0,
+      "pct": 7.1
+    },
+    {
+      "name": "4. Bố cục Asset & Map",
+      "total": 11,
+      "pass": 5,
+      "fail": 4,
+      "triage": 1,
+      "untested": 1,
+      "skipped": 0,
+      "pct": 81.8
+    },
+    {
+      "name": "5. Va chạm vật cản",
+      "total": 10,
+      "pass": 2,
+      "fail": 5,
+      "triage": 2,
+      "untested": 1,
+      "skipped": 0,
+      "pct": 70.0
+    },
+    {
+      "name": "6. NPC & Thứ tự lớp",
+      "total": 9,
+      "pass": 3,
+      "fail": 2,
+      "triage": 0,
+      "untested": 4,
+      "skipped": 0,
+      "pct": 55.6
+    },
+    {
+      "name": "7. Nhân vật Lena",
+      "total": 11,
+      "pass": 9,
+      "fail": 0,
+      "triage": 0,
+      "untested": 2,
+      "skipped": 0,
+      "pct": 81.8
+    },
+    {
+      "name": "8. Cốt truyện & Dialog",
+      "total": 9,
+      "pass": 0,
+      "fail": 0,
+      "triage": 0,
+      "untested": 9,
+      "skipped": 0,
+      "pct": 0.0
+    },
+    {
+      "name": "9. Ngoại Ngữ & Tiếng Trung",
+      "total": 12,
+      "pass": 4,
+      "fail": 0,
+      "triage": 0,
+      "untested": 8,
+      "skipped": 0,
+      "pct": 33.3
+    },
+    {
+      "name": "10. 7 Minigames",
+      "total": 11,
+      "pass": 0,
+      "fail": 0,
+      "triage": 0,
+      "untested": 11,
+      "skipped": 0,
+      "pct": 0.0
+    },
+    {
+      "name": "11. Âm thanh & Điều khiển",
+      "total": 8,
+      "pass": 0,
+      "fail": 0,
+      "triage": 0,
+      "untested": 8,
+      "skipped": 0,
+      "pct": 0.0
+    },
+    {
+      "name": "12. Bằng chứng QA & Drive",
+      "total": 6,
+      "pass": 5,
+      "fail": 0,
+      "triage": 0,
+      "untested": 1,
+      "skipped": 0,
+      "pct": 83.3
+    }
+  ],
+  "priorities": [
+    {
+      "level": "P0",
+      "total": 42,
+      "detail": "32 / 4"
+    },
+    {
+      "level": "P1",
+      "total": 61,
+      "detail": "5 / 7"
+    },
+    {
+      "level": "P2",
+      "total": 21,
+      "detail": "1 / 0"
+    },
+    {
+      "level": "P3",
+      "total": 1,
+      "detail": "0 / 0"
+    }
+  ],
+  "methods": [
+    {
+      "method": "Tự động",
+      "count": 53,
+      "pct": 42.4
+    },
+    {
+      "method": "Bán tự động",
+      "count": 51,
+      "pct": 40.8
+    },
+    {
+      "method": "Thủ công",
+      "count": 21,
+      "pct": 16.8
+    }
+  ],
+  "codeCounts": [
+    {
+      "label": "Đi xuyên vật cản (FAIL_PASSTHROUGH)",
+      "count": 18
+    },
+    {
+      "label": "NPC trên ô rắn (NPC_ON_SOLID)",
+      "count": 9
+    },
+    {
+      "label": "Ô tô thiếu ô rắn (MISSING_TILES)",
+      "count": 3
+    },
+    {
+      "label": "Prop che hờ cửa (DOOR_OVERHANG)",
+      "count": 2
+    },
+    {
+      "label": "Prop đè chân nhau (FOOT_OVERLAP)",
+      "count": 1
+    },
+    {
+      "label": "NPC biến mất (NPC_DISAPPEARED)",
+      "count": 1
+    },
+    {
+      "label": "Chờ duyệt ảnh (VISUAL_TRIAGE)",
+      "count": 1
+    },
+    {
+      "label": "Dịch chuyển cùng phòng (INCONCLUSIVE)*",
+      "count": 1
+    }
+  ],
+  "findings": [
+    {
+      "num": 1,
+      "code": "ASSET_PROP_FOOT_OVERLAP",
+      "severity": "Trung bình",
+      "room": "R5",
+      "entity": "Prop 10013 (6:10)",
+      "position": "-",
+      "desc": "Prop id=10013 (6:10) overlaps prop id=10095 (6:15) by 11x21px",
+      "confidence": "Cao",
+      "run": "Full (189s)",
+      "owner": "Web-Game-Lead",
+      "status": "Mở",
+      "box": null,
+      "point": null
+    },
+    {
+      "num": 2,
+      "code": "ASSET_DOOR_VISUAL_OVERHANG",
+      "severity": "Trung bình",
+      "room": "R5",
+      "entity": "Cửa 10053 / prop 10013 (6:10)",
+      "position": "-",
+      "desc": "Door id=10053 (-> room 1) visually overhung by prop id=10013 (6:10) by 9x27px",
+      "confidence": "Cao",
+      "run": "Full (189s)",
+      "owner": "Web-Game-Lead",
+      "status": "Mở",
+      "box": null,
+      "point": null
+    },
+    {
+      "num": 3,
+      "code": "ASSET_DOOR_VISUAL_OVERHANG",
+      "severity": "Trung bình",
+      "room": "R5",
+      "entity": "Cửa 10104 / prop 10001 (6:12)",
+      "position": "-",
+      "desc": "Door id=10104 (-> room 5) visually overhung by prop id=10001 (6:12) by 60x10px",
+      "confidence": "Cao",
+      "run": "Full (189s)",
+      "owner": "Web-Game-Lead",
+      "status": "Mở",
+      "box": null,
+      "point": null
+    },
+    {
+      "num": 4,
+      "code": "ASSET_NPC_ON_SOLID_TILE",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "NPC 10316",
+      "position": "tile (37, 92) @ (606, 1475)",
+      "desc": "NPC id=10316 spawned on solid tile (37, 92) at (606, 1475)",
+      "confidence": "Vừa",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": null,
+      "point": [
+        606,
+        1475
+      ]
+    },
+    {
+      "num": 5,
+      "code": "ASSET_NPC_ON_SOLID_TILE",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "NPC 10247",
+      "position": "tile (37, 100) @ (606, 1602)",
+      "desc": "NPC id=10247 spawned on solid tile (37, 100) at (606, 1602)",
+      "confidence": "Vừa",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": null,
+      "point": [
+        606,
+        1602
+      ]
+    },
+    {
+      "num": 6,
+      "code": "ASSET_NPC_ON_SOLID_TILE",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "NPC 168",
+      "position": "tile (62, 106) @ (1007, 1704)",
+      "desc": "NPC id=168 spawned on solid tile (62, 106) at (1007, 1704)",
+      "confidence": "Vừa",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": null,
+      "point": [
+        1007,
+        1704
+      ]
+    },
+    {
+      "num": 7,
+      "code": "ASSET_NPC_ON_SOLID_TILE",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "NPC 723",
+      "position": "tile (51, 106) @ (823, 1710)",
+      "desc": "NPC id=723 spawned on solid tile (51, 106) at (823, 1710)",
+      "confidence": "Vừa",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": null,
+      "point": [
+        823,
+        1710
+      ]
+    },
+    {
+      "num": 8,
+      "code": "ASSET_NPC_ON_SOLID_TILE",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "NPC 720",
+      "position": "tile (36, 106) @ (590, 1711)",
+      "desc": "NPC id=720 spawned on solid tile (36, 106) at (590, 1711)",
+      "confidence": "Vừa",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": null,
+      "point": [
+        590,
+        1711
+      ]
+    },
+    {
+      "num": 9,
+      "code": "ASSET_NPC_ON_SOLID_TILE",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "NPC 715",
+      "position": "tile (40, 106) @ (643, 1711)",
+      "desc": "NPC id=715 spawned on solid tile (40, 106) at (643, 1711)",
+      "confidence": "Vừa",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": null,
+      "point": [
+        643,
+        1711
+      ]
+    },
+    {
+      "num": 10,
+      "code": "ASSET_NPC_ON_SOLID_TILE",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "NPC 1173",
+      "position": "tile (43, 106) @ (703, 1711)",
+      "desc": "NPC id=1173 spawned on solid tile (43, 106) at (703, 1711)",
+      "confidence": "Vừa",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": null,
+      "point": [
+        703,
+        1711
+      ]
+    },
+    {
+      "num": 11,
+      "code": "ASSET_NPC_ON_SOLID_TILE",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "NPC 716",
+      "position": "tile (54, 106) @ (867, 1711)",
+      "desc": "NPC id=716 spawned on solid tile (54, 106) at (867, 1711)",
+      "confidence": "Vừa",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": null,
+      "point": [
+        867,
+        1711
+      ]
+    },
+    {
+      "num": 12,
+      "code": "ASSET_NPC_ON_SOLID_TILE",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "NPC 289",
+      "position": "tile (65, 107) @ (1053, 1713)",
+      "desc": "NPC id=289 spawned on solid tile (65, 107) at (1053, 1713)",
+      "confidence": "Vừa",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": null,
+      "point": [
+        1053,
+        1713
+      ]
+    },
+    {
+      "num": 13,
+      "code": "ASSET_SOLID_OBSTACLE_MISSING_COLLISION_TILES",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "Prop 332 (7:0)",
+      "position": "-",
+      "desc": "Car prop id=332 (7:0) has only 3/24 solid foot tiles",
+      "confidence": "Cao",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": null,
+      "point": null
+    },
+    {
+      "num": 14,
+      "code": "ASSET_SOLID_OBSTACLE_MISSING_COLLISION_TILES",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "Prop 356 (7:0)",
+      "position": "-",
+      "desc": "Car prop id=356 (7:0) has only 4/32 solid foot tiles",
+      "confidence": "Cao",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": null,
+      "point": null
+    },
+    {
+      "num": 15,
+      "code": "ASSET_SOLID_OBSTACLE_MISSING_COLLISION_TILES",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "Prop 357 (7:0)",
+      "position": "-",
+      "desc": "Car prop id=357 (7:0) has only 4/36 solid foot tiles",
+      "confidence": "Cao",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": null,
+      "point": null
+    },
+    {
+      "num": 16,
+      "code": "FAIL_PASSTHROUGH",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "Prop 332 (7:0)",
+      "position": "box [26,699,86,719]",
+      "desc": "Prop id=332 (7:0) allowed player passthrough via ArrowUp from (56,733) into box [26,699,86,719] (solidTiles=0/10)",
+      "confidence": "Cao",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": [
+        26,
+        699,
+        86,
+        719
+      ],
+      "point": [
+        56,
+        709
+      ]
+    },
+    {
+      "num": 17,
+      "code": "FAIL_PASSTHROUGH",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "Prop 356 (7:0)",
+      "position": "box [19,898,79,918]",
+      "desc": "Prop id=356 (7:0) allowed player passthrough via ArrowUp from (56,932) into box [19,898,79,918] (solidTiles=0/8)",
+      "confidence": "Cao",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": [
+        19,
+        898,
+        79,
+        918
+      ],
+      "point": [
+        49,
+        908
+      ]
+    },
+    {
+      "num": 18,
+      "code": "FAIL_PASSTHROUGH",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "Prop 357 (7:0)",
+      "position": "box [34,993,94,1013]",
+      "desc": "Prop id=357 (7:0) allowed player passthrough via ArrowUp from (56,1027) into box [34,993,94,1013] (solidTiles=0/8)",
+      "confidence": "Cao",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": [
+        34,
+        993,
+        94,
+        1013
+      ],
+      "point": [
+        64,
+        1003
+      ]
+    },
+    {
+      "num": 19,
+      "code": "FAIL_PASSTHROUGH",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "Prop 10003 (6:12)",
+      "position": "box [138,37,198,50]",
+      "desc": "Prop id=10003 (6:12) allowed player passthrough via ArrowUp from (168,64) into box [138,37,198,50] (solidTiles=5/10)",
+      "confidence": "Cao",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": [
+        138,
+        37,
+        198,
+        50
+      ],
+      "point": [
+        168,
+        43
+      ]
+    },
+    {
+      "num": 20,
+      "code": "FAIL_PASSTHROUGH",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "Prop 10013 (6:10)",
+      "position": "box [1235,488,1271,512]",
+      "desc": "Prop id=10013 (6:10) allowed player passthrough via ArrowUp from (1256,526) into box [1235,488,1271,512] (solidTiles=3/6)",
+      "confidence": "Cao",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": [
+        1235,
+        488,
+        1271,
+        512
+      ],
+      "point": [
+        1253,
+        500
+      ]
+    },
+    {
+      "num": 21,
+      "code": "FAIL_PASSTHROUGH",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "Prop 10014 (6:10)",
+      "position": "box [234,500,270,524]",
+      "desc": "Prop id=10014 (6:10) allowed player passthrough via ArrowUp from (248,538) into box [234,500,270,524] (solidTiles=0/6)",
+      "confidence": "Cao",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": [
+        234,
+        500,
+        270,
+        524
+      ],
+      "point": [
+        252,
+        512
+      ]
+    },
+    {
+      "num": 22,
+      "code": "FAIL_PASSTHROUGH",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "Prop 10050 (6:12)",
+      "position": "box [543,514,603,527]",
+      "desc": "Prop id=10050 (6:12) allowed player passthrough via ArrowUp from (568,541) into box [543,514,603,527] (solidTiles=0/5)",
+      "confidence": "Cao",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": [
+        543,
+        514,
+        603,
+        527
+      ],
+      "point": [
+        573,
+        520
+      ]
+    },
+    {
+      "num": 23,
+      "code": "FAIL_PASSTHROUGH",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "Prop 10085 (6:10)",
+      "position": "box [1417,931,1453,955]",
+      "desc": "Prop id=10085 (6:10) allowed player passthrough via ArrowUp from (1432,969) into box [1417,931,1453,955] (solidTiles=2/6)",
+      "confidence": "Cao",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": [
+        1417,
+        931,
+        1453,
+        955
+      ],
+      "point": [
+        1435,
+        943
+      ]
+    },
+    {
+      "num": 24,
+      "code": "FAIL_PASSTHROUGH",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "Prop 10086 (6:10)",
+      "position": "box [1581,668,1617,692]",
+      "desc": "Prop id=10086 (6:10) allowed player passthrough via ArrowUp from (1592,706) into box [1581,668,1617,692] (solidTiles=5/12)",
+      "confidence": "Cao",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": [
+        1581,
+        668,
+        1617,
+        692
+      ],
+      "point": [
+        1599,
+        680
+      ]
+    },
+    {
+      "num": 25,
+      "code": "FAIL_PASSTHROUGH",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "Prop 10114 (6:12)",
+      "position": "box [98,502,158,515]",
+      "desc": "Prop id=10114 (6:12) allowed player passthrough via ArrowUp from (120,529) into box [98,502,158,515] (solidTiles=0/8)",
+      "confidence": "Cao",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": [
+        98,
+        502,
+        158,
+        515
+      ],
+      "point": [
+        128,
+        508
+      ]
+    },
+    {
+      "num": 26,
+      "code": "FAIL_PASSTHROUGH",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "Prop 10002 (6:5)",
+      "position": "box [223,950,286,978]",
+      "desc": "Prop id=10002 (6:5) allowed player passthrough via ArrowUp from (248,992) into box [223,950,286,978] (solidTiles=0/15)",
+      "confidence": "Cao",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": [
+        223,
+        950,
+        286,
+        978
+      ],
+      "point": [
+        254,
+        964
+      ]
+    },
+    {
+      "num": 27,
+      "code": "FAIL_PASSTHROUGH",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "Prop 10008 (6:6)",
+      "position": "box [1047,1158,1101,1190]",
+      "desc": "Prop id=10008 (6:6) allowed player passthrough via ArrowUp from (1080,1204) into box [1047,1158,1101,1190] (solidTiles=5/12)",
+      "confidence": "Cao",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": [
+        1047,
+        1158,
+        1101,
+        1190
+      ],
+      "point": [
+        1074,
+        1174
+      ]
+    },
+    {
+      "num": 28,
+      "code": "FAIL_PASSTHROUGH",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "Prop 10022 (6:3)",
+      "position": "box [1243,929,1296,957]",
+      "desc": "Prop id=10022 (6:3) allowed player passthrough via ArrowUp from (1272,971) into box [1243,929,1296,957] (solidTiles=0/8)",
+      "confidence": "Cao",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": [
+        1243,
+        929,
+        1296,
+        957
+      ],
+      "point": [
+        1269,
+        943
+      ]
+    },
+    {
+      "num": 29,
+      "code": "FAIL_PASSTHROUGH",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "Prop 10023 (6:3)",
+      "position": "box [1086,738,1139,766]",
+      "desc": "Prop id=10023 (6:3) allowed player passthrough via ArrowUp from (1112,780) into box [1086,738,1139,766] (solidTiles=0/10)",
+      "confidence": "Cao",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": [
+        1086,
+        738,
+        1139,
+        766
+      ],
+      "point": [
+        1112,
+        752
+      ]
+    },
+    {
+      "num": 30,
+      "code": "FAIL_PASSTHROUGH",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "Prop 10024 (6:15)",
+      "position": "box [1107,491,1125,547]",
+      "desc": "Prop id=10024 (6:15) allowed player passthrough via ArrowUp from (1112,561) into box [1107,491,1125,547] (solidTiles=2/10)",
+      "confidence": "Cao",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": [
+        1107,
+        491,
+        1125,
+        547
+      ],
+      "point": [
+        1116,
+        519
+      ]
+    },
+    {
+      "num": 31,
+      "code": "FAIL_PASSTHROUGH",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "Prop 10034 (6:4)",
+      "position": "box [2073,861,2131,889]",
+      "desc": "Prop id=10034 (6:4) allowed player passthrough via ArrowUp from (2104,903) into box [2073,861,2131,889] (solidTiles=0/15)",
+      "confidence": "Cao",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": [
+        2073,
+        861,
+        2131,
+        889
+      ],
+      "point": [
+        2102,
+        875
+      ]
+    },
+    {
+      "num": 32,
+      "code": "PASSTHROUGH_NEEDS_VISUAL_TRIAGE",
+      "severity": "Trung bình",
+      "room": "R5",
+      "entity": "Prop 10039 (4:3)",
+      "position": "-",
+      "desc": "Uncatalogued prop Prop id=10039 (4:3) (solidTiles=0/4) allowed passthrough; confirm solid vs decorative in walkable_props_sheet.png",
+      "confidence": "Vừa",
+      "run": "Full (189s)",
+      "owner": "Web-Game-Lead",
+      "status": "Cần triage ảnh",
+      "box": null,
+      "point": null
+    },
+    {
+      "num": 33,
+      "code": "FAIL_PASSTHROUGH",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "Prop 10040 (6:5)",
+      "position": "box [2066,695,2129,723]",
+      "desc": "Prop id=10040 (6:5) allowed player passthrough via ArrowUp from (2104,737) into box [2066,695,2129,723] (solidTiles=0/15)",
+      "confidence": "Cao",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": [
+        2066,
+        695,
+        2129,
+        723
+      ],
+      "point": [
+        2097,
+        709
+      ]
+    },
+    {
+      "num": 34,
+      "code": "FAIL_PASSTHROUGH",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "Prop 10046 (6:3)",
+      "position": "box [222,741,275,769]",
+      "desc": "Prop id=10046 (6:3) allowed player passthrough via ArrowUp from (248,783) into box [222,741,275,769] (solidTiles=0/15)",
+      "confidence": "Cao",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": [
+        222,
+        741,
+        275,
+        769
+      ],
+      "point": [
+        248,
+        755
+      ]
+    },
+    {
+      "num": 35,
+      "code": "NPC_DISAPPEARED_OR_OCCLUDED",
+      "severity": "Cao",
+      "room": "R5",
+      "entity": "NPC 731",
+      "position": "@ (454,741)",
+      "desc": "NPC id=731 at (454,741) failed post-talk/walk audit: EMPTY_SPRITE_FRAME, FULLY_OCCLUDED_ZERO_DIFF_PX",
+      "confidence": "Cao",
+      "run": "Full (189s)",
+      "owner": "Gameplay-Dev",
+      "status": "Mở",
+      "box": null,
+      "point": [
+        454,
+        741
+      ]
+    },
+    {
+      "num": 36,
+      "code": "INCONCLUSIVE_SAME_ROOM_TELEPORT",
+      "severity": "Trung bình",
+      "room": "R5",
+      "entity": "Prop 10001 (6:12) / cửa 10104",
+      "position": "(2104,109) → (2845,1334)",
+      "desc": "Khi thử va chạm ghế băng 10001 (6:12), người chơi chạm cửa 10104 (-> room 5 cùng phòng) bị dịch chuyển 1404px thay vì chặn lại; bộ đo đã chuyển từ PASS giả sang INCONCLUSIVE.",
+      "confidence": "Cao",
+      "run": "Final (125s)",
+      "owner": "Web-Game-Lead",
+      "status": "Cần triage ảnh",
+      "box": null,
+      "point": null
+    }
+  ],
+  "customPassItems": [
+    {
+      "id": "flBuilding",
+      "label": "Tòa Ngoại Ngữ",
+      "x": 288,
+      "y": 736,
+      "w": 160,
+      "h": 144,
+      "note": "x18..27, y46..54 | 88/88 ô tường rắn, cửa (22..23,54) → Lớp Tiếng Trung R2"
+    },
+    {
+      "id": "flSign",
+      "label": "flSign",
+      "x": 496,
+      "y": 910,
+      "w": 24,
+      "h": 30,
+      "note": "Biển chỉ dẫn tòa Ngoại Ngữ (tile 31,58 rắn, ĐẠT)"
+    },
+    {
+      "id": "gateInsideSign",
+      "label": "gateInsideSign",
+      "x": 1044,
+      "y": 1050,
+      "w": 24,
+      "h": 30,
+      "note": "Biển trong cổng (tile 65..66,66 rắn, ĐẠT)"
+    },
+    {
+      "id": "busStop",
+      "label": "Trạm bus",
+      "x": 1024,
+      "y": 1142,
+      "w": 22,
+      "h": 48,
+      "note": "Tile (64,74) rắn, ĐẠT"
+    },
+    {
+      "id": "gateGuard",
+      "label": "Bảo vệ cổng",
+      "x": 1100,
+      "y": 1136,
+      "w": 24,
+      "h": 48,
+      "note": "Tile (69,73) rắn, scale 24×48, ĐẠT"
+    },
+    {
+      "id": "foodStall1",
+      "label": "Sạp ăn 1",
+      "x": 1392,
+      "y": 1140,
+      "w": 54,
+      "h": 56,
+      "note": "Tile (87..89,73..74) rắn, ĐẠT"
+    },
+    {
+      "id": "foodStall2",
+      "label": "Sạp ăn 2",
+      "x": 1472,
+      "y": 1140,
+      "w": 54,
+      "h": 56,
+      "note": "Tile (92..94,73..74) rắn, ĐẠT"
+    }
+  ],
+  "teleportVector": {
+    "from": [
+      2104,
+      109
+    ],
+    "to": [
+      2845,
+      1334
+    ],
+    "distancePx": 1404,
+    "label": "Ghế 10001 / Cửa 10104 → nhảy cùng phòng R5 (1404px)"
+  },
+  "flowLayers": [
+    {
+      "layer": 1,
+      "title": "1. BOOT & LOADING",
+      "color": "#7dd3fc",
+      "nodes": [
+        {
+          "id": "splash",
+          "title": "Splash Logo",
+          "sub": "State 2 · 4000ms · /6[0]",
+          "status": "pass",
+          "tc": "2 TC",
+          "doc": "boot-and-loading",
+          "entry": "Mở URL /",
+          "selectors": "gameState=2, /6[0]",
+          "gotcha": "Giữ màn hình logo đúng 4000ms trước khi chuyển tiếp."
+        },
+        {
+          "id": "loading",
+          "title": "Loading 64 Packs",
+          "sub": "State 4 (mode=0) · aria-live",
+          "status": "partial",
+          "tc": "3 TC",
+          "doc": "boot-and-loading",
+          "entry": "Sau Splash 4s",
+          "selectors": "#loadingBanner (role='status', sr-only)",
+          "gotcha": "Kiểm tra class sr-only thay vì display:none khi nạp xong."
+        },
+        {
+          "id": "sound",
+          "title": "Sound Prompt",
+          "sub": "State 25 (kind=1) · ON/OFF",
+          "status": "untested",
+          "tc": "2 TC",
+          "doc": "boot-and-loading",
+          "entry": "Sau Loading xong",
+          "selectors": "gameState=25, dialogUi.kind=1",
+          "gotcha": "Chọn ON/OFF không tạo bản lưu game mới (hasSavedGame vẫn false)."
+        },
+        {
+          "id": "title",
+          "title": "Title Screen",
+          "sub": "State 3 · 'Touch the screen'",
+          "status": "pass",
+          "tc": "1 TC",
+          "doc": "boot-and-loading",
+          "entry": "Sau Sound Prompt",
+          "selectors": "gameState=3, /4[0]",
+          "gotcha": "Nhấn Enter/Space hoặc click canvas để vào Main Menu."
+        },
+        {
+          "id": "mainmenu",
+          "title": "MAIN MENU (8 mục)",
+          "sub": "State 6 · NEW, CONTINUE*...",
+          "status": "partial",
+          "tc": "4 TC",
+          "doc": "menus-and-save",
+          "entry": "Từ Title Screen",
+          "selectors": "gameState=6 (8 mục)",
+          "gotcha": "CONTINUE chỉ hiện khi có bản lưu thật trong HUHS_WEB_SAVE_V1."
+        }
+      ]
+    },
+    {
+      "layer": 2,
+      "title": "2. MENUS & SAVE",
+      "color": "#a78bfa",
+      "nodes": [
+        {
+          "id": "newgame",
+          "title": "NEW GAME (63)",
+          "sub": "Lena(0)/Ben(1) · KB 4×7",
+          "status": "pass",
+          "tc": "4 TC",
+          "doc": "menus-and-save",
+          "entry": "Main Menu → NEW GAME",
+          "selectors": "gameState=7, spriteIdx=3/2",
+          "gotcha": "Bàn phím nhập tên 4×7; Lena mặc định gender=0, spriteIdx=3."
+        },
+        {
+          "id": "continue",
+          "title": "CONTINUE (95)",
+          "sub": "HUHS_WEB_SAVE_V1 · v21",
+          "status": "partial",
+          "tc": "4 TC",
+          "doc": "menus-and-save",
+          "entry": "Main Menu → CONTINUE",
+          "selectors": "localStorage HUHS_WEB_SAVE_V1",
+          "gotcha": "Giữ bản sao lỗi đầu tiên ở _CORRUPT_RECOVERY khi JSON hỏng."
+        },
+        {
+          "id": "options",
+          "title": "OPTIONS (69)",
+          "sub": "State 8/11 & 13/14",
+          "status": "untested",
+          "tc": "2 TC",
+          "doc": "menus-and-save",
+          "entry": "Main/Pause → OPTIONS",
+          "selectors": "Sound, Vibration, Reset, Tips",
+          "gotcha": "Reset mở hộp Confirm Yes/No trước khi xóa save."
+        },
+        {
+          "id": "chapters",
+          "title": "CHAPTERS (75)",
+          "sub": "State 9 · 12 mục (ẩn Boo!)",
+          "status": "untested",
+          "tc": "2 TC",
+          "doc": "menus-and-save",
+          "entry": "Main Menu → CHAPTERS",
+          "selectors": "gameState=9, khóa ff",
+          "gotcha": "Chương chưa mở bị khóa theo cờ tiến trình ff."
+        },
+        {
+          "id": "helpabout",
+          "title": "HELP / ABOUT",
+          "sub": "State 24 (11p) / State 16",
+          "status": "untested",
+          "tc": "2 TC",
+          "doc": "menus-and-save",
+          "entry": "Main Menu → HELP / ABOUT",
+          "selectors": "gameState=24 / 16",
+          "gotcha": "ABOUT cuộn chữ credits; ESC/X quay về Menu."
+        },
+        {
+          "id": "mgmenu",
+          "title": "MINI-GAMES (187)",
+          "sub": "State 23 · 7 trò chơi",
+          "status": "untested",
+          "tc": "2 TC",
+          "doc": "menus-and-save",
+          "entry": "Main Menu → MINI-GAMES",
+          "selectors": "gameState=23, minigamesMask",
+          "gotcha": "Thứ tự hiển thị trong Menu khác với chỉ số mgId nội bộ."
+        }
+      ]
+    },
+    {
+      "layer": 3,
+      "title": "3. WORLD & NAVIGATION (State 15)",
+      "color": "#70d6b0",
+      "nodes": [
+        {
+          "id": "rooms",
+          "title": "9 Phòng (Q=1..9)",
+          "sub": "R5: 35 lỗi + 1 KL · 8R chưa quét",
+          "status": "fail",
+          "tc": "36 TC",
+          "doc": "world-and-navigation",
+          "entry": "New Game / Continue / Cửa",
+          "selectors": "roomQ=1..9, A* 27×17",
+          "gotcha": "R5 có 18 vật cản đi xuyên, 9 NPC trên ô rắn, 1 NPC biến mất (731), 1 dịch chuyển 1404px."
+        },
+        {
+          "id": "pause",
+          "title": "PAUSE 6 Tab",
+          "sub": "State 12 · Esc/P",
+          "status": "untested",
+          "tc": "3 TC",
+          "doc": "menus-and-save",
+          "entry": "Trong World bấm Esc / P",
+          "selectors": "0:Menu 1:Obj 2:Inv 3:Fri 4:Diary 5:Ach",
+          "gotcha": "Hiển thị playtimeMs ở footer; tab chuyển bằng Q/E."
+        },
+        {
+          "id": "minimap",
+          "title": "MINIMAP (21)",
+          "sub": "M / Tab · Zoom 2x/3x",
+          "status": "untested",
+          "tc": "2 TC",
+          "doc": "world-and-navigation",
+          "entry": "Trong World bấm M / Tab",
+          "selectors": "gameState=21",
+          "gotcha": "Bị chặn đúng theo thiết kế tại Ch.16 phòng 6; Tab chưa preventDefault."
+        },
+        {
+          "id": "balo",
+          "title": "BALO CAROUSEL",
+          "sub": "Q/E xoay · Enter dùng",
+          "status": "partial",
+          "tc": "3 TC",
+          "doc": "world-and-navigation",
+          "entry": "Nút Balo / phím vật phẩm",
+          "selectors": "0:MAP 2:NPC 4:Sprint 5:Disguise",
+          "gotcha": "Cần kiểm tra thực tế dùng vật phẩm 4 (chạy) & 5 (cải trang) với ngoại hình Lena."
+        },
+        {
+          "id": "hud",
+          "title": "HUD Top Bar",
+          "sub": "#hudRoom · #hudRep · #btnAudio",
+          "status": "partial",
+          "tc": "2 TC",
+          "doc": "world-and-navigation",
+          "entry": "Hiển thị xuyên suốt World",
+          "selectors": "#hudRoom, #hudRep, #btnAudio, #btnMap, #btnPause",
+          "gotcha": "Không được cắt chữ hay đè lên khung 400×240 trên desktop & mobile."
+        }
+      ]
+    },
+    {
+      "layer": 4,
+      "title": "4. HỆ THỐNG TRONG GAME",
+      "color": "#f472b6",
+      "nodes": [
+        {
+          "id": "narrative",
+          "title": "Narrative & Dialog",
+          "sub": "Dialog(1) · ConvMeter(7) · LevelUp(9)",
+          "status": "fail",
+          "tc": "9 TC",
+          "doc": "narrative-and-dialog",
+          "entry": "Enter gần NPC / Cốt truyện",
+          "selectors": "dialogUi.mode 1/7/9, F=27 Credits",
+          "gotcha": "NPC id=731 biến mất sau thoại + đi bộ phải (bodyAnim=32, bodyFrame=4)."
+        },
+        {
+          "id": "chinese",
+          "title": "Ngoại Ngữ & Lớp TQ 2F",
+          "sub": "R5 (22..23,54) ↔ R2 · BGM 17",
+          "status": "partial",
+          "tc": "12 TC",
+          "doc": "foreign-language-class",
+          "entry": "Campus R5 → Tòa NN → Cô Lan (7,8)",
+          "selectors": "roomQ=2, cn-classroom-board 100×51, chineseProgress",
+          "gotcha": "Phím X tại màn done KHÔNG lưu điểm; feedback khóa đúng 1000ms."
+        },
+        {
+          "id": "minigames",
+          "title": "7 Minigames (State 30)",
+          "sub": "F=20..26 (Math→History)",
+          "status": "untested",
+          "tc": "11 TC",
+          "doc": "minigames",
+          "entry": "Menu MINI-GAMES / Story opcode 156",
+          "selectors": "gameState=30, subState=20..26",
+          "gotcha": "Pause overlay chỉ EXIT thoát hẳn; Arcade tự quản lý cờ arcade.paused."
+        }
+      ]
+    },
+    {
+      "layer": 5,
+      "title": "5. NỀN TẢNG & QA PIPELINE",
+      "color": "#ffcf70",
+      "nodes": [
+        {
+          "id": "audio",
+          "title": "Web Audio (18 tracks)",
+          "sub": "9 MP3(0.42) · 8 WAV · Track 17(0.4)",
+          "status": "untested",
+          "tc": "8 TC",
+          "doc": "audio-and-controls",
+          "entry": "#btnAudio / chuyển phòng",
+          "selectors": "audio.bgmTrack, loadedUrls",
+          "gotcha": "Headless cần cử chỉ người dùng để mở AudioContext; bật lại trong R2 TQ phải phát track 17."
+        },
+        {
+          "id": "controls",
+          "title": "Controls & Mobile",
+          "sub": "Arrows/WASD/Shift · D-Pad/A/B",
+          "status": "pass",
+          "tc": "4 TC",
+          "doc": "audio-and-controls",
+          "entry": "Bàn phím / cảm ứng",
+          "selectors": "[data-key], touchAction='manipulation'",
+          "gotcha": "pointercancel và window blur phải nhả hết phím đang giữ."
+        },
+        {
+          "id": "qa",
+          "title": "QA Patrol + MP4 + Drive",
+          "sub": "4 checks · 4 controls · Drive",
+          "status": "pass",
+          "tc": "6 TC",
+          "doc": "readme",
+          "entry": "node spatial_patrol.mjs",
+          "selectors": "harnessValidity.valid=true, .mp4 H.264",
+          "gotcha": "Mặc định quay .mp4 H.264 faststart và đẩy lên HUHS-QA-Videos bằng trình duyệt OpenBot."
+        }
+      ]
+    }
+  ]
+}
