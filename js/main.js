@@ -96,7 +96,7 @@ function clearInputs() {
 }
 
 window.addEventListener("keydown", (e) => {
-  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "Tab"].includes(e.code)) {
     e.preventDefault();
   }
   audio.unlock();
@@ -358,7 +358,15 @@ const gc = {
   },
 
   resetGame() {
-    SaveManager.reset(gc.save);
+    Object.assign(gc.save, SaveManager.reset(gc.save));
+    gc.state.playerGender = gc.save.gender;
+    gc.state.playerName = gc.save.playerName;
+    gc.state.chapterP = gc.save.chapterP;
+    gc.state.roomQ = gc.save.roomQ;
+    gc.state.variantR = gc.save.variantR;
+    gc.state.storyO = gc.save.storyO;
+    runtimeOverlays.toastMs = 0;
+    runtimeOverlays.toastText = "";
     world.backpack.reset();
     world.reputation.reset();
     narrative.script.clear();
@@ -1268,6 +1276,11 @@ function renderFrame() {
     ui.render(gc, ctx);
   }
 
+  if (st === 15 && chineseClass.isActive()) {
+    // A quiz prompt must stay readable; discard older wayfinding and achievement toasts during class.
+    runtimeOverlays.toastMs = 0;
+    runtimeOverlays.toastText = "";
+  }
   if (runtimeOverlays.toastMs > 0 && runtimeOverlays.toastText) {
     // f.java:6742-6753 H() — black then 1052784 bar at y=49/50, font a[1] pal 4 at y=60.
     // Wrap long ASCII campus labels within the 400px canvas while keeping the original short-toast layout.

@@ -281,8 +281,11 @@ export class UiMenus {
       this.minimapZoom = mw > 120 ? 2 : 3;
       const px = gc.world?.getPlayerTileX?.() ?? Math.floor(mw / 2);
       const py = gc.world?.getPlayerTileY?.() ?? Math.floor(mh / 2);
-      this.minimapCamX = Math.max(0, px - Math.floor(W / (2 * this.minimapZoom)));
-      this.minimapCamY = Math.max(0, py - Math.floor((H - 28) / (2 * this.minimapZoom)));
+      const viewW = 293, viewH = 161;
+      const maxX = Math.max(0, mw - viewW / this.minimapZoom);
+      const maxY = Math.max(0, mh - viewH / this.minimapZoom);
+      this.minimapCamX = Math.max(0, Math.min(maxX, px - viewW / (2 * this.minimapZoom)));
+      this.minimapCamY = Math.max(0, Math.min(maxY, py - viewH / (2 * this.minimapZoom)));
     } else if (st === 4) {
       this.loadMode = opts.loadMode ?? 0;
       this.loadTarget = opts.loadTarget ?? 6;
@@ -1149,15 +1152,22 @@ export class UiMenus {
     }
   }
 
-  drawWrappedLines(font, ctx, text, x, y, maxW, pal, anchor) {
+  drawWrappedLines(font, ctx, text, x, y, maxW, pal, anchor, clipRect = null) {
     const lines = font?.wrapText ? font.wrapText(text, maxW) : String(text).split("\n");
     const lh = font?.lineStep ? font.lineStep() : (font?.lineHeight ? font.lineHeight() : 14);
+    if (clipRect) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(...clipRect);
+      ctx.clip();
+    }
     for (let i = 0; i < lines.length; i++) {
       const ly = y + i * lh;
       if (ly < -20 || ly > H + 20) continue;
       const lineTxt = typeof lines[i] === "string" ? lines[i] : (lines[i]?.text ?? "");
       drawBitmapText(font, ctx, lineTxt, x, ly, pal, anchor);
     }
+    if (clipRect) ctx.restore();
   }
 
   drawLoadBar(ctx, ui9, pct, drawFrame = true) {
@@ -1367,17 +1377,25 @@ export class UiMenus {
           drawSpriteFrame(pSpr, ctx, 0, 0, 201, 0, flip, mm);
         }
         const base = 1128 + (this.pauseFriendIdx === 13 ? 12 : this.pauseFriendIdx) * 7;
-        drawBitmapText(f2, ctx, safeStr(gc, base, ""), 130, 68, 0, 20);
-        this.drawWrappedLines(f1 || f2, ctx, safeStr(gc, base + 1 + this.pauseFriendPage * 2, ""), 130, 96, 220, 0, 20);
-        this.drawWrappedLines(f1 || f2, ctx, safeStr(gc, base + 2 + this.pauseFriendPage * 2, ""), 130, 136, 220, 0, 20);
+        drawBitmapText(f2, ctx, expandSimple(safeStr(gc, base, ""), gc), 130, 68, 0, 20);
+        const friendTextClip = [118, 92, 188, 82];
+        this.drawWrappedLines(f1 || f2, ctx, expandSimple(safeStr(gc, base + 1 + this.pauseFriendPage * 2, ""), gc), 130, 96, 180, 0, 20, friendTextClip);
+        this.drawWrappedLines(f1 || f2, ctx, expandSimple(safeStr(gc, base + 2 + this.pauseFriendPage * 2, ""), gc), 130, 136, 180, 0, 20, friendTextClip);
       } else {
-        const start = Math.max(0, this.pauseCursor - 4);
-        for (let i = 0; i < 6 && start + i < 13; i++) {
+        const visibleRows = 5;
+        const start = Math.max(0, Math.min(13 - visibleRows, this.pauseCursor - 4));
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(42, 61, 316, 102);
+        ctx.clip();
+        for (let i = 0; i < visibleRows && start + i < 13; i++) {
           const idx = start + i;
           const got = idx !== own && ((mask >> idx) & 1);
           // Friends list palettes: locked rows use 2, unlocked rows use 4, selected or not (f.java:19361, var4=89141248; f.java:4690-4695, 4711-4714).
-          drawBitmapText(f2, ctx, got ? safeStr(gc, FRIEND_STR_IDS[idx], "") : safeStr(gc, 1715, "???"), 65, 68 + i * 20, got ? 4 : 2, 20);
+          const label = got ? expandSimple(safeStr(gc, FRIEND_STR_IDS[idx], ""), gc) : safeStr(gc, 1715, "???");
+          drawBitmapText(f2, ctx, label, 65, 68 + i * 20, got ? 4 : 2, 20);
         }
+        ctx.restore();
       }
     } else if (this.pauseTab === 4) {
       // Diary list: 3 visible cards, blue dot, selected card uses the larger frame (f.java:19164-19166, f.java:19380-19385).
@@ -1397,7 +1415,10 @@ export class UiMenus {
         drawBitmapText(f2, ctx, page, cardLeft + 28, y, found ? (sel ? 0 : 1) : 2, 6);
       }
       if ((mask >> this.pauseCursor) & 1) {
-        this.drawWrappedLines(f1 || f2, ctx, safeStr(gc, 933 + this.pauseCursor, ""), 50, 190, 210, 0, 16);
+        this.drawWrappedLines(
+          f1 || f2, ctx, expandSimple(safeStr(gc, 933 + this.pauseCursor, ""), gc),
+          50, 190, 210, 0, 16, [42, 174, 316, 32],
+        );
       }
     } else {
       const mask = gc.save?.achievementsMask || 0;
@@ -1481,15 +1502,13 @@ export class UiMenus {
     const mh = tm.height || 40;
     const viewX = 54, viewY = 23, viewW = 293, viewH = 161;
     // Original minimap is 3 px per tile inside the 293×161 viewport, scrolled when the map is larger (f.java:17878, f.java:19529-19551).
-    const sc = 3;
-    const maxScrollX = Math.max(0, mw * sc - viewW);
-    const maxScrollY = Math.max(0, mh * sc - viewH);
-    const playerTx = gc.world?.getPlayerTileX?.() ?? Math.floor(mw / 2);
-    const playerTy = gc.world?.getPlayerTileY?.() ?? Math.floor(mh / 2);
-    const scrollX = Math.max(0, Math.min(maxScrollX, playerTx * sc - (viewW >> 1)));
-    const scrollY = Math.max(0, Math.min(maxScrollY, playerTy * sc - (viewH >> 1)));
-    const ox = viewX + (maxScrollX === 0 ? (viewW - mw * sc) / 2 : -scrollX);
-    const oy = viewY + (maxScrollY === 0 ? (viewH - mh * sc) / 2 : -scrollY);
+    const sc = this.minimapZoom;
+    const maxScrollX = Math.max(0, mw - viewW / sc);
+    const maxScrollY = Math.max(0, mh - viewH / sc);
+    const scrollX = Math.max(0, Math.min(maxScrollX, this.minimapCamX));
+    const scrollY = Math.max(0, Math.min(maxScrollY, this.minimapCamY));
+    const ox = viewX + (maxScrollX === 0 ? (viewW - mw * sc) / 2 : -scrollX * sc);
+    const oy = viewY + (maxScrollY === 0 ? (viewH - mh * sc) / 2 : -scrollY * sc);
 
     ctx.fillStyle = "#000000";
     ctx.fillRect(viewX, viewY, viewW, viewH);

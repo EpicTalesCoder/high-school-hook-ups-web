@@ -345,6 +345,7 @@ async function state() {
       playTimeMs: gc?.save?.playTimeMs ?? 0,
       chapterP: gc?.state?.chapterP,
       roomQ: gc?.state?.roomQ,
+      playerName: gc?.state?.playerName,
       dialogMode: d?.mode ?? 0,
       dialogText: d?.textExpanded || "",
       scriptRunning: !!n?.isScriptRunning?.(),
@@ -381,6 +382,16 @@ async function state() {
         cnBufferDur: gc.audio.getTrackBuffer?.(cnBgmId)?.duration ?? 0,
         cnBufferCh: gc.audio.getTrackBuffer?.(cnBgmId)?.numberOfChannels ?? 0,
       } : null,
+      save: gc?.save ? {
+        hasSavedGame: gc.save.hasSavedGame,
+        gender: gc.save.gender,
+        playerName: gc.save.playerName,
+        minigamesMask: gc.save.minigamesMask,
+        achievementsMask: gc.save.achievementsMask,
+        playTimeMs: gc.save.playTimeMs,
+        chineseProgress: gc.save.chineseProgress,
+      } : null,
+      storyO: gc?.state?.storyO,
     };
   }, CUSTOM_BGM_CHINESE_CLASSROOM);
 }
@@ -687,6 +698,83 @@ try {
   await page.locator("#screen").screenshot({ path: screenshotPath("playtime_pause.png") });
   await page.evaluate(() => window.gc.transitionTo(15));
   await waitForState((x) => x.gameState === 15, "Could not resume world after playtime check");
+
+  // Exercise Reset Game through the actual Options and confirmation handlers.
+  await page.evaluate(() => {
+    const gc = window.gc;
+    gc.save.minigamesMask = 0x7f;
+    gc.save.achievementsMask = 0x0f;
+    gc.saveGame(true);
+    gc.state.storyO = 1;
+    gc.transitionTo(8);
+    gc.ui.cursor = 2;
+    gc.input.aP = 1;
+    gc.ui.update(gc, 16);
+    gc.input.aP = 0;
+    if (gc.state.gameState !== 25 || gc.ui.confirmKind !== 5) {
+      throw new Error(`Reset menu entry did not open confirmation: state=${gc.state.gameState}, kind=${gc.ui.confirmKind}`);
+    }
+    gc.ui.confirmCursor = 0;
+    gc.input.aP = 1;
+    gc.ui.update(gc, 16);
+    gc.input.aP = 0;
+  });
+  st = await waitForState((x) => x.gameState === 8, "Reset Game did not return to character select");
+  if (!st.save || st.save.hasSavedGame || st.save.minigamesMask !== 0 || st.save.achievementsMask !== 0 ||
+      st.save.chineseProgress?.bestScore !== 0 || st.save.playTimeMs < playtimeBefore) {
+    fail(`Reset Game left stale live progress: ${JSON.stringify(st.save)}`);
+  }
+  if (st.chapterP !== 11 || st.roomQ !== 5 || st.storyO !== 0 || st.playerName !== "Lena") {
+    fail(`Reset Game left stale state fields: ${JSON.stringify(st)}`);
+  }
+  const persistedReset = await page.evaluate(() => JSON.parse(localStorage.getItem("HUHS_WEB_SAVE_V1")));
+  if (persistedReset.hasSavedGame || persistedReset.minigamesMask !== 0 || persistedReset.achievementsMask !== 0) {
+    fail(`Reset Game did not persist cleared progress: ${JSON.stringify(persistedReset)}`);
+  }
+
+  await page.evaluate(() => window.gc.transitionTo(15));
+  await waitForState((x) => x.gameState === 15, "Could not return to world after reset check");
+
+  // Tab is a game shortcut. A real key press from the focused canvas must open the minimap.
+  await page.locator("#screen").focus();
+  const tabFocusBefore = await page.evaluate(() => document.activeElement?.id);
+  if (tabFocusBefore !== "screen") fail(`canvas was not focused before Tab: ${tabFocusBefore}`);
+  await page.keyboard.press("Tab");
+  await waitForState((x) => x.gameState === 21, "Tab did not open the minimap");
+  const tabFocus = await page.evaluate(() => document.activeElement?.id);
+  if (tabFocus !== "screen") fail(`Tab moved DOM focus away from the canvas: ${tabFocus}`);
+  await press("x", 200);
+  st = await waitForState((x) => x.gameState === 15, "X did not close the minimap after Tab");
+
+  await page.evaluate(() => window.gc.transitionTo(21));
+  await waitForState((x) => x.gameState === 21, "could not open minimap for pan/zoom verification");
+  const minimapBefore = await page.evaluate(() => ({
+    zoom: window.gc.ui.minimapZoom,
+    camX: window.gc.ui.minimapCamX,
+    camY: window.gc.ui.minimapCamY,
+    tiles: window.gc.tilemap.width * window.gc.tilemap.height,
+  }));
+  await page.evaluate(() => {
+    const gc = window.gc;
+    gc.input.rP = 1;
+    gc.ui.update(gc, 16);
+    gc.input.rP = 0;
+    gc.input.right = 1;
+    gc.ui.update(gc, 16);
+    gc.input.right = 0;
+  });
+  const minimapAfter = await page.evaluate(() => ({
+    zoom: window.gc.ui.minimapZoom,
+    camX: window.gc.ui.minimapCamX,
+    camY: window.gc.ui.minimapCamY,
+  }));
+  if (minimapAfter.zoom === minimapBefore.zoom || minimapAfter.camX <= minimapBefore.camX) {
+    fail(`minimap input did not change its view: ${JSON.stringify({ minimapBefore, minimapAfter })}`);
+  }
+  await page.evaluate(() => window.gc.ui.render(window.gc, document.getElementById("screen").getContext("2d")));
+  st = await state();
+  await page.keyboard.press("x");
+  await waitForState((x) => x.gameState === 15, "X did not close minimap after pan/zoom check");
 
   // Force the first MP3 candidate to fail and confirm the versioned WAV fallback still resolves.
   const audioFallbackCheck = await page.evaluate(async () => {
@@ -1509,6 +1597,20 @@ try {
   await press("Enter", 200);
   st = await waitForState((x) => x.cn?.phase === "quiz", "lesson did not reach quiz phase");
   await page.waitForTimeout(120);
+  await page.evaluate(async () => {
+    const canvas = document.getElementById("screen");
+    const ctx = canvas.getContext("2d");
+    const originalFillRect = ctx.fillRect;
+    let toastBars = 0;
+    ctx.fillRect = function (x, y, w, h) {
+      if (this.fillStyle === "#101070" && x === 0 && y === 50 && w === 400) toastBars++;
+      return originalFillRect.call(this, x, y, w, h);
+    };
+    window.gc.showToast("Quiz toast regression", 5000);
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    ctx.fillRect = originalFillRect;
+    if (toastBars !== 0) throw new Error(`toast banner rendered over active Chinese quiz ${toastBars} time(s)`);
+  });
   await page.locator("#screen").screenshot({ path: screenshotPath("chinese_04_quiz.png") });
 
   // Verify all 4 answer hitboxes fit strictly inside 400x240 without overlapping each other or footer.
