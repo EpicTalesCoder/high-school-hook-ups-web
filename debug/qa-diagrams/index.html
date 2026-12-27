@@ -1,0 +1,971 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>HUHS QA Diagrams · Debug</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f151b;
+      --panel: #16202a;
+      --panel2: #1c2834;
+      --line: #2d3d4d;
+      --ink: #eaf0f6;
+      --muted: #9eb0c2;
+      --accent: #70d6b0;
+      --accent-bg: #14322a;
+      --blue: #7dd3fc;
+      --blue-bg: #132c3d;
+      --warn: #ffcf70;
+      --warn-bg: #362a16;
+      --danger: #f87171;
+      --danger-bg: #3b191d;
+      --pink: #f472b6;
+      --purple: #a78bfa;
+      --code-bg: #0c1218;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top right, #1b2838 0%, var(--bg) 52%);
+      color: var(--ink);
+      font: 14px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 20px;
+      background: rgba(15, 21, 27, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .badge {
+      background: linear-gradient(135deg, #0d9488, #2563eb);
+      color: #fff;
+      font-weight: 800;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    h1 { margin: 0; font-size: 17px; letter-spacing: -0.01em; }
+    .baseline {
+      font-size: 12px;
+      color: var(--accent);
+      background: var(--accent-bg);
+      border: 1px solid #26594a;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+    }
+    .nav { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      color: var(--ink);
+      text-decoration: none;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      padding: 6px 11px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn.drive { border-color: #2c5b7a; color: var(--blue); background: var(--blue-bg); }
+    .btn.drive:hover { border-color: var(--blue); }
+    .wrap { max-width: 1320px; margin: 0 auto; padding: 18px 20px 48px; }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .kpi .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .kpi .val { font-size: 24px; font-weight: 800; margin-top: 2px; letter-spacing: -0.02em; }
+    .kpi .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--line);
+    }
+    .tab {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      color: var(--muted);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab:hover { color: var(--ink); border-color: #466078; }
+    .tab.active {
+      background: var(--accent-bg);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .chip {
+      background: var(--code-bg);
+      border: 1px solid var(--line);
+      color: var(--muted);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      user-select: none;
+    }
+    .chip.active { color: var(--ink); border-color: var(--accent); background: #142b26; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .split {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 310px;
+      gap: 14px;
+      align-items: start;
+    }
+    @media (max-width: 980px) {
+      .split { grid-template-columns: 1fr; }
+    }
+    .canvas-box {
+      background: var(--code-bg);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow: auto;
+    }
+    .drawer {
+      background: var(--panel2);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 14px;
+      position: sticky;
+      top: 72px;
+    }
+    .drawer h3 { margin: 0 0 6px; font-size: 15px; }
+    .drawer .tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+    .drawer dl { margin: 8px 0 0; font-size: 12.5px; }
+    .drawer dt { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; margin-top: 9px; }
+    .drawer dd { margin: 2px 0 0; color: var(--ink); word-break: break-word; }
+    .drawer code {
+      background: var(--code-bg);
+      border: 1px solid #283645;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 11.5px;
+      color: #d6e4f2;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .chart-title { margin: 0 0 10px; font-size: 14px; font-weight: 700; color: var(--ink); }
+    .controls-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .ctrl-card {
+      background: var(--code-bg);
+      border: 1px solid #235345;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12px;
+    }
+    .ctrl-card strong { color: var(--accent); display: block; margin-bottom: 2px; font-family: ui-monospace, SFMono-Regular, monospace; }
+    .search {
+      background: var(--code-bg);
+      border: 1px solid var(--line);
+      color: var(--ink);
+      padding: 7px 10px;
+      border-radius: 7px;
+      font: inherit;
+      font-size: 13px;
+      min-width: 240px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td {
+      text-align: left;
+      padding: 8px 9px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+    th {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: var(--panel2);
+      position: sticky;
+      top: 0;
+    }
+    tr:hover td { background: rgba(112, 214, 176, 0.05); }
+    .pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .pill-high { background: var(--danger-bg); color: var(--danger); border: 1px solid #7f2930; }
+    .pill-med { background: var(--warn-bg); color: var(--warn); border: 1px solid #6b5227; }
+    .pill-pass { background: var(--accent-bg); color: var(--accent); border: 1px solid #26594a; }
+    .pill-info { background: var(--blue-bg); color: var(--blue); border: 1px solid #235473; }
+    .drive-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 1060px) {
+      .drive-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .drive-grid { grid-template-columns: 1fr; }
+    }
+    .drive-card {
+      background: var(--panel2);
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 12px;
+      text-decoration: none;
+      color: inherit;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .drive-card:hover { border-color: var(--blue); }
+    .drive-card .kind { font-size: 10.5px; text-transform: uppercase; color: var(--blue); font-weight: 700; letter-spacing: 0.05em; }
+    .drive-card .name { font-size: 12.2px; font-weight: 700; overflow-wrap: anywhere; line-height: 1.3; }
+    .drive-card .note { font-size: 11.5px; color: var(--muted); }
+    .node-g { cursor: pointer; transition: opacity 0.15s ease; }
+    .node-g:hover rect.card { stroke: #eaf0f6; stroke-width: 2; }
+    .map-hit { cursor: pointer; }
+    .map-hit:hover { filter: brightness(1.35); }
+    .muted { color: var(--muted); font-size: 12px; }
+    .hidden { display: none !important; }
+    .note-box {
+      margin-top: 10px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: rgba(255, 207, 112, 0.08);
+      border: 1px solid #6b5227;
+      font-size: 12px;
+      color: #f6e3b4;
+    }
+    .footer-note { margin-top: 18px; color: var(--muted); font-size: 12px; text-align: center; }
+    .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="badge">HUHS QA DIAGRAMS</span>
+      <h1>Sơ đồ Kiến trúc, Feature Map &amp; Bản đồ Lỗi QA</h1>
+      <span class="baseline" id="baselinePill">origin/main · e6c7447</span>
+    </div>
+    <nav class="nav">
+      <a class="btn" href="../">← Debug Hub</a>
+      <a class="btn" href="../feature-map/">Feature Map Docs</a>
+      <a class="btn" href="../map-inspector/">Map Inspector</a>
+      <a class="btn drive" id="navDocs" href="https://drive.google.com/drive/folders/1iKEISOb8O7UAsHDLhbPtBJCf4DzR8tzQ" target="_blank" rel="noopener">Excel &amp; Docs (Drive) ↗</a>
+      <a class="btn drive" id="navVideos" href="https://drive.google.com/drive/folders/1E5aCIUuL21TT_MPtXvRHCpAYBUHr5vez" target="_blank" rel="noopener">Video MP4 (Drive) ↗</a>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <section class="kpis" id="kpis"></section>
+
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="flowchart" role="tab">1. Luồng tính năng (5 tầng)</button>
+      <button class="tab" data-tab="spatial" role="tab">2. Bản đồ điểm nóng Room 5 &amp; R2</button>
+      <button class="tab" data-tab="analytics" role="tab">3. Tiến độ 125 TC &amp; Biểu đồ lỗi</button>
+      <button class="tab" data-tab="findings" role="tab">4. Danh sách 35+1 lỗi &amp; Drive</button>
+    </div>
+
+    <section id="view-flowchart" class="panel">
+      <div class="toolbar">
+        <div>
+          <strong>Sơ đồ luồng màn hình &amp; kiến trúc tính năng</strong>
+          <div class="muted">Bấm vào từng khối để xem đường mở nhanh, selector Playwright, gotcha và mở tài liệu Feature Map tương ứng.</div>
+        </div>
+        <div class="chips" id="flowFilters">
+          <button class="chip active" data-filter="all">Tất cả</button>
+          <button class="chip" data-filter="fail"><span class="dot" style="background:var(--danger)"></span>Có lỗi</button>
+          <button class="chip" data-filter="pass"><span class="dot" style="background:var(--accent)"></span>Đạt</button>
+          <button class="chip" data-filter="partial"><span class="dot" style="background:var(--warn)"></span>Một phần</button>
+          <button class="chip" data-filter="untested"><span class="dot" style="background:#64748b"></span>Chưa KT</button>
+        </div>
+      </div>
+      <div class="split">
+        <div class="canvas-box" id="flowContainer"></div>
+        <aside class="drawer" id="flowDrawer">
+          <h3>Chọn một khối trên sơ đồ</h3>
+          <div class="muted">Chi tiết luồng mở, selector, gotcha và trạng thái kiểm thử sẽ hiện tại đây.</div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="view-spatial" class="panel hidden">
+      <div class="toolbar">
+        <div>
+          <strong>Sơ đồ không gian Campus Room 5 (212×92 tile = 3392×1472px) ⇄ Lớp Tiếng Trung 2F</strong>
+          <div class="muted">Vẽ theo đúng tọa độ pixel thực tế từ <code>patrol_report.json</code> &amp; <code>Loi_DaXacNhan</code> (mốc <code>origin/main e6c7447</code>).</div>
+        </div>
+        <div class="chips">
+          <button class="chip active" data-layer="passthrough"><span class="dot" style="background:#f87171"></span>Đi xuyên (18)</button>
+          <button class="chip active" data-layer="npcSolid"><span class="dot" style="background:#fb923c"></span>NPC ô rắn (9)</button>
+          <button class="chip active" data-layer="npcLost"><span class="dot" style="background:#e879f9"></span>NPC biến mất (1)</button>
+          <button class="chip active" data-layer="overhang"><span class="dot" style="background:#ffcf70"></span>Đè cửa / Teleport</button>
+          <button class="chip active" data-layer="passItems"><span class="dot" style="background:#70d6b0"></span>Mốc Đạt (7)</button>
+          <button class="btn" id="zoomOut">−</button>
+          <button class="btn" id="zoomReset">100%</button>
+          <button class="btn" id="zoomIn">+</button>
+        </div>
+      </div>
+      <div class="split">
+        <div class="canvas-box" id="spatialContainer"></div>
+        <aside class="drawer" id="spatialDrawer">
+          <h3>Chọn điểm đánh dấu trên bản đồ</h3>
+          <div class="muted">Bấm vào ô tô, prop đi xuyên, NPC hoặc mũi tên dịch chuyển để xem thông tin lỗi 1 dòng chuẩn Visual-QA.</div>
+          <div class="note-box">
+            <strong>Hạng mục chưa ghim tọa độ tuyệt đối:</strong><br>
+            • Cửa <code>10053</code> đè bởi thùng <code>10013</code> (9×27px), chồng cột <code>10095</code> (11×21px) — gần cụm <code>(1235,488)</code>.<br>
+            • Sách <code>10039 (4:3)</code> chờ triage ảnh (chưa có bbox pixel trong bảng tổng hợp).<br>
+            • Vùng nam <code>y=1475..1713</code> nằm <strong>ngoài mép dưới</strong> tilemap <code>92×16=1472px</code> (cần Gameplay-Dev kiểm tra dữ liệu gốc).
+          </div>
+          <div style="margin-top:10px">
+            <a class="btn" href="../map-inspector/">Mở dữ liệu tile thật (Map Inspector) →</a>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="view-analytics" class="panel hidden">
+      <div class="panel" style="background:var(--code-bg);margin-bottom:14px">
+        <div class="chart-title">Tiến độ kiểm thử theo 12 phân hệ (tổng 125 hạng mục — trích từ HUHS_QA_Checklist_FeatureMap.xlsx)</div>
+        <div id="chartModules"></div>
+      </div>
+      <div class="grid-2">
+        <div class="panel" style="background:var(--code-bg)">
+          <div class="chart-title">Phân bố 35 phát hiện + 1 chưa kết luận (Room 5)</div>
+          <div id="chartCodes"></div>
+        </div>
+        <div class="panel" style="background:var(--code-bg)">
+          <div class="chart-title">Phân bổ theo Mức ưu tiên &amp; Phương thức kiểm tra</div>
+          <div id="chartSplit"></div>
+        </div>
+      </div>
+      <div class="controls-row" id="controlsRow"></div>
+    </section>
+
+    <section id="view-findings" class="panel hidden">
+      <div class="chart-title">Tài liệu Excel, Word/Docs &amp; Video MP4 đã tải lên Google Drive</div>
+      <div class="drive-grid" id="driveGrid"></div>
+
+      <div class="toolbar">
+        <div class="chips">
+          <input class="search" id="findingSearch" type="search" placeholder="Tìm ID, mã lỗi, mô tả...">
+          <select class="search" id="findingCode" style="min-width:210px">
+            <option value="">Tất cả mã phát hiện (36)</option>
+          </select>
+          <select class="search" id="findingOwner" style="min-width:150px">
+            <option value="">Tất cả phụ trách</option>
+          </select>
+        </div>
+        <span class="muted" id="findingCount"></span>
+      </div>
+      <div class="canvas-box" style="max-height:560px">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Mã phát hiện</th>
+              <th>Mức</th>
+              <th>Entity / Vị trí</th>
+              <th>Hiện tượng (mẫu Visual-QA)</th>
+              <th>Chắc chắn</th>
+              <th>Lượt chạy</th>
+              <th>Phụ trách</th>
+              <th>Trạng thái</th>
+            </tr>
+          </thead>
+          <tbody id="findingsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="footer-note">
+      Công cụ tĩnh chỉ đọc phục vụ QA &amp; trực quan hoá. Không sửa mã nguồn runtime game hay save người chơi. Dữ liệu trích từ <code>HUHS_QA_Checklist_FeatureMap.xlsx</code> &amp; <code>patrol_report.json</code> (<code>origin/main e6c7447</code>).
+    </div>
+  </main>
+
+  <script>
+    const STATUS_META = {
+      pass:     { label: 'Đạt',       fg: '#70d6b0', bg: '#14322a', stroke: '#2c6756' },
+      fail:     { label: 'Có lỗi',    fg: '#f87171', bg: '#3b191d', stroke: '#991b1b' },
+      partial:  { label: 'Một phần',  fg: '#ffcf70', bg: '#362a16', stroke: '#856024' },
+      untested: { label: 'Chưa KT',   fg: '#9eb0c2', bg: '#18222e', stroke: '#33465a' },
+    };
+
+    const el = (tag, attrs = {}, children = []) => {
+      const isSvg = ['svg','g','rect','line','path','circle','text','polygon','defs','marker','title'].includes(tag);
+      const node = isSvg ? document.createElementNS('http://www.w3.org/2000/svg', tag) : document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        if (k === 'text') node.textContent = v;
+        else if (k === 'class') node.setAttribute('class', v);
+        else node.setAttribute(k, String(v));
+      }
+      for (const c of children) if (c) node.appendChild(c);
+      return node;
+    };
+
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+    let DATA = null;
+    let mapZoom = 1;
+    const activeLayers = new Set(['passthrough','npcSolid','npcLost','overhang','passItems']);
+
+    function renderKPIs(d) {
+      const k = d.kpi;
+      const cards = [
+        { label: 'Tổng hạng mục QA', val: k.total, sub: '12 phân hệ trong Excel', color: '#eaf0f6' },
+        { label: 'Đã đạt (Pass)', val: k.pass, sub: `${Math.round(k.pass/k.total*100)}% tổng checklist`, color: '#70d6b0' },
+        { label: 'Phát hiện lỗi (Fail)', val: k.fail, sub: 'Đang mở tại Room 5', color: '#f87171' },
+        { label: 'Cần xem / Chưa KL', val: k.triage, sub: 'Triage ảnh & teleport', color: '#ffcf70' },
+        { label: 'Chưa kiểm tra', val: k.untested, sub: '8 phòng + Minigames + Audio', color: '#7dd3fc' },
+        { label: 'Phát hiện Room 5', val: `${k.findingsFull}+${k.inconclusiveFinal}`, sub: '35 Full + 1 Inconclusive', color: '#f472b6' },
+      ];
+      document.getElementById('kpis').innerHTML = cards.map(c =>
+        `<div class="kpi"><div class="label">${esc(c.label)}</div><div class="val" style="color:${c.color}">${esc(c.val)}</div><div class="sub">${esc(c.sub)}</div></div>`
+      ).join('');
+    }
+
+    function renderFlowchart(filter = 'all') {
+      const box = document.getElementById('flowContainer');
+      box.innerHTML = '';
+      const W = 1080, padX = 16, laneGap = 18, laneH = 94, topPad = 18;
+      const H = topPad * 2 + DATA.flowLayers.length * laneH + (DATA.flowLayers.length - 1) * laneGap;
+      const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', style: 'min-width:900px;display:block' });
+
+      const defs = el('defs');
+      defs.appendChild(el('marker', { id: 'arr', viewBox: '0 0 10 10', refX: '8', refY: '5', markerWidth: '6', markerHeight: '6', orient: 'auto-start-reverse' }, [
+        el('path', { d: 'M 0 1 L 10 5 L 0 9 z', fill: '#475569' })
+      ]));
+      svg.appendChild(defs);
+
+      const nodePos = {};
+      DATA.flowLayers.forEach((layer, li) => {
+        const y = topPad + li * (laneH + laneGap);
+        svg.appendChild(el('rect', { x: padX, y, width: W - padX * 2, height: laneH, rx: 10, fill: '#111a24', stroke: '#263445', 'stroke-width': 1 }));
+        svg.appendChild(el('rect', { x: padX, y, width: 6, height: laneH, rx: 3, fill: layer.color }));
+        svg.appendChild(el('text', { x: padX + 16, y: y + 18, fill: layer.color, 'font-size': 10.5, 'font-weight': 800, 'letter-spacing': '0.06em', text: layer.title }));
+
+        const n = layer.nodes.length;
+        const innerW = W - padX * 2 - 28;
+        const gap = 10;
+        const nw = (innerW - gap * (n - 1)) / n;
+        const ny = y + 26;
+        const nh = 58;
+
+        layer.nodes.forEach((nd, ni) => {
+          const x = padX + 14 + ni * (nw + gap);
+          nodePos[nd.id] = { x, y: ny, w: nw, h: nh, cx: x + nw / 2, cy: ny + nh / 2 };
+          if (ni > 0 && li === 0) {
+            svg.appendChild(el('line', { x1: x - gap + 1, y1: ny + nh / 2, x2: x - 2, y2: ny + nh / 2, stroke: '#475569', 'stroke-width': 1.5, 'marker-end': 'url(#arr)' }));
+          }
+          const st = STATUS_META[nd.status] || STATUS_META.untested;
+          const dim = filter !== 'all' && nd.status !== filter ? 0.24 : 1;
+          const maxChars = Math.max(20, Math.floor((nw - 18) / 5.7));
+          const subTxt = nd.sub.length > maxChars ? nd.sub.slice(0, maxChars - 1) + '…' : nd.sub;
+          const g = el('g', { class: 'node-g', opacity: dim });
+          g.appendChild(el('rect', { class: 'card', x, y: ny, width: nw, height: nh, rx: 8, fill: st.bg, stroke: st.stroke, 'stroke-width': 1.25 }));
+          g.appendChild(el('circle', { cx: x + nw - 12, cy: ny + 12, r: 4, fill: st.fg }));
+          g.appendChild(el('text', { x: x + 10, y: ny + 21, fill: '#eaf0f6', 'font-size': nw < 165 ? 11 : 12, 'font-weight': 700, text: nd.title }));
+          g.appendChild(el('text', { x: x + 10, y: ny + 38, fill: '#9eb0c2', 'font-size': 9.8, text: subTxt }));
+          g.appendChild(el('text', { x: x + 10, y: ny + 51, fill: st.fg, 'font-size': 9.5, 'font-weight': 700, text: `${st.label} · ${nd.tc}` }));
+          g.addEventListener('click', () => showFlowDetail(nd, layer));
+          svg.appendChild(g);
+        });
+      });
+
+      // Vertical inter-layer connectors
+      const links = [
+        ['mainmenu', 'newgame'], ['mainmenu', 'continue'], ['mainmenu', 'mgmenu'],
+        ['newgame', 'rooms'], ['continue', 'rooms'], ['mgmenu', 'minigames'],
+        ['rooms', 'narrative'], ['rooms', 'chinese'], ['pause', 'hud'],
+        ['rooms', 'audio'], ['chinese', 'qa'], ['hud', 'controls'],
+      ];
+      links.forEach(([a, b]) => {
+        if (!nodePos[a] || !nodePos[b]) return;
+        const p1 = nodePos[a], p2 = nodePos[b];
+        const midY = (p1.y + p1.h + p2.y) / 2;
+        svg.appendChild(el('path', {
+          d: `M ${p1.cx} ${p1.y + p1.h} C ${p1.cx} ${midY}, ${p2.cx} ${midY}, ${p2.cx} ${p2.y - 2}`,
+          fill: 'none', stroke: '#33465a', 'stroke-width': 1.2, 'stroke-dasharray': a === 'rooms' && b === 'audio' ? '3 3' : '',
+          opacity: 0.72, 'marker-end': 'url(#arr)'
+        }));
+      });
+
+      box.appendChild(svg);
+    }
+
+    function showFlowDetail(nd, layer) {
+      const st = STATUS_META[nd.status] || STATUS_META.untested;
+      document.getElementById('flowDrawer').innerHTML = `
+        <span class="tag" style="color:${st.fg};background:${st.bg};border:1px solid ${st.stroke}">${esc(st.label)} · ${esc(nd.tc)}</span>
+        <h3>${esc(nd.title)}</h3>
+        <div class="muted">${esc(layer.title)}</div>
+        <dl>
+          <dt>Đường mở nhanh (User POV)</dt>
+          <dd>${esc(nd.entry)}</dd>
+          <dt>Selector / Trạng thái chính</dt>
+          <dd><code>${esc(nd.selectors)}</code></dd>
+          <dt>Lưu ý / Gotcha kỹ thuật</dt>
+          <dd>${esc(nd.gotcha)}</dd>
+        </dl>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+          <a class="btn" href="../feature-map/">Mở Feature Map Docs →</a>
+          ${nd.status === 'fail' ? `<button class="btn" onclick="switchTab('spatial')">Xem trên bản đồ R5 →</button>` : ''}
+        </div>
+      `;
+    }
+
+    function renderSpatialMap() {
+      const box = document.getElementById('spatialContainer');
+      box.innerHTML = '';
+      // World coordinate range: x 0..3392 (plus inset Room 2 & staging), y 0..1760
+      const vw = 1040, vh = 620;
+      const sx = x => 52 + (x / 3392) * 860;
+      const sy = y => 46 + (y / 1760) * 536;
+
+      const svg = el('svg', {
+        viewBox: `0 0 ${vw} ${vh}`,
+        width: `${Math.round(100 * mapZoom)}%`,
+        style: `min-width:${Math.round(820 * mapZoom)}px;display:block`
+      });
+
+      const defs = el('defs');
+      defs.appendChild(el('marker', { id: 'tpArr', viewBox: '0 0 10 10', refX: '8', refY: '5', markerWidth: '7', markerHeight: '7', orient: 'auto-start-reverse' }, [
+        el('path', { d: 'M 0 1 L 10 5 L 0 9 z', fill: '#ffcf70' })
+      ]));
+      svg.appendChild(defs);
+
+      // Subtle 16-tile grid (every 20 tiles = 320px)
+      for (let gx = 0; gx <= 3392; gx += 320) {
+        svg.appendChild(el('line', { x1: sx(gx), y1: sy(0), x2: sx(gx), y2: sy(1472), stroke: '#1b2733', 'stroke-width': 1 }));
+        svg.appendChild(el('text', { x: sx(gx), y: sy(0) - 8, fill: '#5f7489', 'font-size': 9, 'text-anchor': 'middle', text: `${gx}` }));
+      }
+      for (let gy = 0; gy <= 1472; gy += 320) {
+        svg.appendChild(el('line', { x1: sx(0), y1: sy(gy), x2: sx(3392), y2: sy(gy), stroke: '#1b2733', 'stroke-width': 1 }));
+        svg.appendChild(el('text', { x: sx(0) - 6, y: sy(gy) + 3, fill: '#5f7489', 'font-size': 9, 'text-anchor': 'end', text: `${gy}` }));
+      }
+
+      // Main Campus Room 5 boundary (212x92 tiles = 3392x1472px)
+      svg.appendChild(el('rect', { x: sx(0), y: sy(0), width: sx(3392) - sx(0), height: sy(1472) - sy(0), fill: '#12201b', 'fill-opacity': 0.35, stroke: '#2c6756', 'stroke-width': 1.5 }));
+      svg.appendChild(el('text', { x: sx(0), y: sy(0) - 24, fill: '#70d6b0', 'font-size': 10.5, 'font-weight': 700, text: 'CAMPUS ROOM 5 (212×92 tile = 3392×1472px)' }));
+
+      // South out-of-bounds band y=1472..1760
+      svg.appendChild(el('rect', { x: sx(0), y: sy(1472), width: sx(3392) - sx(0), height: sy(1760) - sy(1472), fill: '#3b191d', 'fill-opacity': 0.35, stroke: '#991b1b', 'stroke-width': 1, 'stroke-dasharray': '5 4' }));
+      svg.appendChild(el('text', { x: sx(1190), y: sy(1560), fill: '#fca5a5', 'font-size': 10, 'font-weight': 700, text: 'NGOÀI BIÊN DƯỚI TILEMAP (y > 1472px) — 9 NPC báo ASSET_NPC_ON_SOLID_TILE' }));
+
+      // Staging inset (top-right inside viewport outside map)
+      svg.appendChild(el('rect', { x: 924, y: 46, width: 102, height: 84, rx: 7, fill: '#18222e', stroke: '#475569', 'stroke-dasharray': '4 3' }));
+      svg.appendChild(el('text', { x: 932, y: 66, fill: '#9eb0c2', 'font-size': 9.5, 'font-weight': 700, text: 'Staging (-500)' }));
+      svg.appendChild(el('text', { x: 932, y: 82, fill: '#7f93a8', 'font-size': 8.5, text: 'Xe id=358 (ẩn)' }));
+      svg.appendChild(el('text', { x: 932, y: 95, fill: '#7f93a8', 'font-size': 8.5, text: 'Sách 10038' }));
+      svg.appendChild(el('text', { x: 932, y: 108, fill: '#7f93a8', 'font-size': 8.5, text: '4 NPC staging' }));
+      svg.appendChild(el('text', { x: 932, y: 121, fill: '#70d6b0', 'font-size': 8, text: 'Bỏ qua hợp lệ ✓' }));
+
+      // Room 2 Chinese Classroom inset card (right side)
+      svg.appendChild(el('rect', { x: 924, y: 165, width: 102, height: 146, rx: 8, fill: '#2a1627', stroke: '#f472b6', 'stroke-width': 1.25 }));
+      svg.appendChild(el('text', { x: 932, y: 185, fill: '#f9a8d4', 'font-size': 9.5, 'font-weight': 800, text: 'ROOM 2 · 2F' }));
+      svg.appendChild(el('text', { x: 932, y: 201, fill: '#eaf0f6', 'font-size': 9, 'font-weight': 700, text: 'Lớp Tiếng Trung' }));
+      svg.appendChild(el('text', { x: 932, y: 218, fill: '#cbd5e1', 'font-size': 8.2, text: '• Cô Lan (7,8)' }));
+      svg.appendChild(el('text', { x: 932, y: 232, fill: '#cbd5e1', 'font-size': 8.2, text: '• Bảng 100×51' }));
+      svg.appendChild(el('text', { x: 932, y: 246, fill: '#cbd5e1', 'font-size': 8.2, text: '• Quiz 5 câu (60s)' }));
+      svg.appendChild(el('text', { x: 932, y: 260, fill: '#ffcf70', 'font-size': 8.2, text: '• BGM Track 17' }));
+      svg.appendChild(el('text', { x: 932, y: 274, fill: '#9eb0c2', 'font-size': 8, text: '• Cửa 92002 →' }));
+      svg.appendChild(el('text', { x: 932, y: 286, fill: '#9eb0c2', 'font-size': 8, text: '  (360,900) R5' }));
+      svg.appendChild(el('text', { x: 932, y: 301, fill: '#70d6b0', 'font-size': 8, text: 'Cần quét full R2' }));
+
+      // Pass custom items (FL Building, signs, gate guard, stalls)
+      if (activeLayers.has('passItems')) {
+        DATA.customPassItems.forEach(item => {
+          const rx = sx(item.x), ry = sy(item.y);
+          const rw = Math.max(8, sx(item.x + item.w) - rx);
+          const rh = Math.max(8, sy(item.y + item.h) - ry);
+          const g = el('g', { class: 'map-hit' });
+          g.appendChild(el('rect', { x: rx, y: ry, width: rw, height: rh, rx: 3, fill: '#14322a', stroke: '#70d6b0', 'stroke-width': item.id === 'flBuilding' ? 2 : 1.2 }));
+          if (item.id === 'flBuilding') {
+            g.appendChild(el('text', { x: rx + rw / 2, y: ry + rh / 2 + 2, fill: '#70d6b0', 'font-size': 8.5, 'font-weight': 700, 'text-anchor': 'middle', text: 'NN 2F' }));
+            // dashed link to Room 2 inset
+            svg.appendChild(el('path', { d: `M ${rx + rw} ${ry + rh - 4} C ${rx + rw + 220} ${ry + rh - 4}, 860 238, 922 238`, fill: 'none', stroke: '#f472b6', 'stroke-width': 1.2, 'stroke-dasharray': '5 4', opacity: 0.7 }));
+          }
+          g.addEventListener('click', () => showSpatialDetail({
+            badge: 'ĐẠT', badgeCls: 'pill-pass', title: item.label,
+            coords: `x=${item.x}, y=${item.y}, ${item.w}×${item.h}px`,
+            desc: item.note, owner: 'Đã xác minh', run: 'patrol-r5 / e6c7447'
+          }));
+          svg.appendChild(g);
+        });
+        svg.appendChild(el('text', { x: sx(1024), y: sy(1264), fill: '#70d6b0', 'font-size': 8.5, text: 'Cổng · Trạm bus · Bảo vệ · 2 sạp ăn [ĐẠT]' }));
+      }
+
+      // Teleport vector (Bench 10001 / Door 10104)
+      if (activeLayers.has('overhang')) {
+        const tp = DATA.teleportVector;
+        const g = el('g', { class: 'map-hit' });
+        g.appendChild(el('line', { x1: sx(tp.from[0]), y1: sy(tp.from[1]), x2: sx(tp.to[0]), y2: sy(tp.to[1]), stroke: '#ffcf70', 'stroke-width': 2.2, 'stroke-dasharray': '6 4', 'marker-end': 'url(#tpArr)' }));
+        g.appendChild(el('circle', { cx: sx(tp.from[0]), cy: sy(tp.from[1]), r: 7, fill: '#362a16', stroke: '#ffcf70', 'stroke-width': 2 }));
+        g.appendChild(el('text', { x: sx(tp.from[0]) + 10, y: sy(tp.from[1]) + 4, fill: '#ffcf70', 'font-size': 9, 'font-weight': 700, text: '10001/10104 → nhảy 1404px!' }));
+        g.appendChild(el('circle', { cx: sx(tp.to[0]), cy: sy(tp.to[1]), r: 5, fill: '#ffcf70' }));
+        g.addEventListener('click', () => {
+          const f = DATA.findings.find(x => x.num === 36);
+          if (f) showFindingInDrawer(f);
+        });
+        svg.appendChild(g);
+      }
+
+      // FAIL_PASSTHROUGH boxes (18 props incl. 3 cars)
+      if (activeLayers.has('passthrough')) {
+        DATA.findings.filter(f => f.code === 'FAIL_PASSTHROUGH' && f.box).forEach(f => {
+          const isCar = /332|356|357/.test(f.entity);
+          const rx = sx(f.box[0]), ry = sy(f.box[1]);
+          const rw = Math.max(isCar ? 18 : 11, sx(f.box[2]) - rx);
+          const rh = Math.max(isCar ? 10 : 9, sy(f.box[3]) - ry);
+          const g = el('g', { class: 'map-hit' });
+          g.appendChild(el('rect', {
+            x: rx - 2, y: ry - 2, width: rw + 4, height: rh + 4, rx: 3,
+            fill: isCar ? '#991b1b' : '#7f1d1d', stroke: isCar ? '#fecaca' : '#f87171',
+            'stroke-width': isCar ? 1.8 : 1.2
+          }));
+          if (isCar) {
+            g.appendChild(el('text', { x: rx + rw + 6, y: ry + rh / 2 + 3, fill: '#fecaca', 'font-size': 8.5, 'font-weight': 700, text: f.entity.replace('Prop ', 'Xe ').replace(' (7:0)','') }));
+          }
+          g.addEventListener('click', () => showFindingInDrawer(f));
+          svg.appendChild(g);
+        });
+        // Label door 10053 overhang near 10013 (1235,488)
+        if (activeLayers.has('overhang')) {
+          const g = el('g', { class: 'map-hit' });
+          g.appendChild(el('circle', { cx: sx(1253), cy: sy(490), r: 8, fill: 'none', stroke: '#ffcf70', 'stroke-width': 1.8 }));
+          g.appendChild(el('text', { x: sx(1253) + 11, y: sy(488), fill: '#ffcf70', 'font-size': 8.5, text: 'Cửa 10053 + 10013/10095' }));
+          g.addEventListener('click', () => {
+            const f = DATA.findings.find(x => x.num === 2);
+            if (f) showFindingInDrawer(f);
+          });
+          svg.appendChild(g);
+        }
+      }
+
+      // 9 South NPCs on solid
+      if (activeLayers.has('npcSolid')) {
+        const offsets = {
+          'NPC 10316': [24, 3], 'NPC 10247': [24, 3],
+          'NPC 720': [-16, 16], 'NPC 715': [0, -11], 'NPC 1173': [8, 16],
+          'NPC 723': [-10, -11], 'NPC 716': [10, 16],
+          'NPC 168': [-10, -11], 'NPC 289': [18, 16],
+        };
+        DATA.findings.filter(f => f.code === 'ASSET_NPC_ON_SOLID_TILE' && f.point).forEach(f => {
+          const cx = sx(f.point[0]), cy = sy(f.point[1]);
+          const [dx, dy] = offsets[f.entity] || [0, -10];
+          const g = el('g', { class: 'map-hit' });
+          g.appendChild(el('circle', { cx, cy, r: 6.2, fill: '#7c2d12', stroke: '#fb923c', 'stroke-width': 1.5 }));
+          g.appendChild(el('text', { x: cx + dx, y: cy + dy, fill: '#fdba74', 'font-size': 7.5, 'text-anchor': 'middle', text: f.entity.replace('NPC ','') }));
+          g.addEventListener('click', () => showFindingInDrawer(f));
+          svg.appendChild(g);
+        });
+      }
+
+      // NPC 731 disappeared
+      if (activeLayers.has('npcLost')) {
+        const f = DATA.findings.find(x => x.code === 'NPC_DISAPPEARED_OR_OCCLUDED');
+        if (f && f.point) {
+          const cx = sx(f.point[0]), cy = sy(f.point[1]);
+          const g = el('g', { class: 'map-hit' });
+          g.appendChild(el('circle', { cx, cy, r: 12, fill: '#e879f9', 'fill-opacity': 0.22, stroke: '#e879f9', 'stroke-width': 2 }));
+          g.appendChild(el('circle', { cx, cy, r: 5, fill: '#f0abfc' }));
+          g.appendChild(el('text', { x: cx + 14, y: cy + 3, fill: '#f5d0fe', 'font-size': 9.5, 'font-weight': 800, text: 'NPC 731 (biến mất!)' }));
+          g.addEventListener('click', () => showFindingInDrawer(f));
+          svg.appendChild(g);
+        }
+      }
+
+      // Legend bottom-right
+      svg.appendChild(el('text', { x: 924, y: 345, fill: '#9eb0c2', 'font-size': 9.5, 'font-weight': 700, text: 'CHÚ GIẢI' }));
+      [
+        ['#f87171', 'Đi xuyên (18)'],
+        ['#fb923c', 'NPC ô rắn (9)'],
+        ['#e879f9', 'NPC biến mất (1)'],
+        ['#ffcf70', 'Đè cửa / Teleport'],
+        ['#70d6b0', 'Mốc Đạt (7)'],
+      ].forEach(([c, l], i) => {
+        svg.appendChild(el('rect', { x: 924, y: 356 + i * 19, width: 10, height: 10, rx: 2, fill: c }));
+        svg.appendChild(el('text', { x: 940, y: 365 + i * 19, fill: '#cbd5e1', 'font-size': 9, text: l }));
+      });
+
+      box.appendChild(svg);
+    }
+
+    function showSpatialDetail({ badge, badgeCls, title, coords, desc, owner, run }) {
+      document.getElementById('spatialDrawer').innerHTML = `
+        <span class="pill ${badgeCls}">${esc(badge)}</span>
+        <h3 style="margin-top:8px">${esc(title)}</h3>
+        <dl>
+          <dt>Tọa độ / Hộp</dt><dd><code>${esc(coords)}</code></dd>
+          <dt>Chi tiết</dt><dd>${esc(desc)}</dd>
+          <dt>Phụ trách</dt><dd>${esc(owner)}</dd>
+          <dt>Lượt / Mốc</dt><dd>${esc(run)}</dd>
+        </dl>
+        <div style="margin-top:12px"><a class="btn" href="../map-inspector/">Mở Map Inspector →</a></div>
+      `;
+    }
+
+    function showFindingInDrawer(f) {
+      const cls = f.severity === 'Cao' ? 'pill-high' : 'pill-med';
+      showSpatialDetail({
+        badge: `${f.severity} · #${f.num}`,
+        badgeCls: cls,
+        title: `${f.code} — ${f.entity}`,
+        coords: f.position,
+        desc: f.desc,
+        owner: `${f.owner} · Chắc chắn: ${f.confidence}`,
+        run: `${f.run} · Trạng thái: ${f.status}`,
+      });
+    }
+
+    function renderAnalytics() {
+      // 1. 12 modules stacked horizontal bar SVG
+      const mW = 920, rowH = 26, top = 28, leftW = 215, barW = 590;
+      const mH = top + DATA.modules.length * rowH + 20;
+      const svgM = el('svg', { viewBox: `0 0 ${mW} ${mH}`, width: '100%', style: 'min-width:680px;display:block' });
+      [
+        ['#70d6b0', 'Đạt'], ['#f87171', 'Lỗi'], ['#ffcf70', 'Cần xem/KL'], ['#33465a', 'Chưa KT']
+      ].forEach(([c, l], i) => {
+        svgM.appendChild(el('rect', { x: leftW + i * 115, y: 6, width: 10, height: 10, rx: 2, fill: c }));
+        svgM.appendChild(el('text', { x: leftW + i * 115 + 15, y: 15, fill: '#9eb0c2', 'font-size': 11, text: l }));
+      });
+      DATA.modules.forEach((m, i) => {
+        const y = top + i * rowH;
+        svgM.appendChild(el('text', { x: leftW - 10, y: y + 14, fill: '#eaf0f6', 'font-size': 11.5, 'text-anchor': 'end', text: m.name }));
+        let cx = leftW;
+        [[m.pass, '#70d6b0'], [m.fail, '#f87171'], [m.triage, '#ffcf70'], [m.untested, '#33465a']].forEach(([v, col]) => {
+          if (v <= 0) return;
+          const w = (v / m.total) * barW;
+          const r = el('rect', { x: cx, y: y + 3, width: w, height: 15, fill: col });
+          r.appendChild(el('title', { text: `${m.name}: ${v}/${m.total}` }));
+          svgM.appendChild(r);
+          if (w >= 20) {
+            svgM.appendChild(el('text', { x: cx + w / 2, y: y + 14, fill: col === '#33465a' ? '#cbd5e1' : '#0f151b', 'font-size': 9.5, 'font-weight': 700, 'text-anchor': 'middle', text: v }));
+          }
+          cx += w;
+        });
+        svgM.appendChild(el('text', { x: leftW + barW + 10, y: y + 14, fill: '#9eb0c2', 'font-size': 11, 'font-family': 'ui-monospace,monospace', text: `${m.pct.toFixed(0)}% (${m.total})` }));
+      });
+      const cm = document.getElementById('chartModules');
+      cm.innerHTML = ''; cm.appendChild(svgM);
+
+      // 2. Room 5 findings by code
+      const maxC = Math.max(...DATA.codeCounts.map(x => x.count));
+      const cH = 14 + DATA.codeCounts.length * 29;
+      const svgC = el('svg', { viewBox: `0 0 540 ${cH}`, width: '100%', style: 'display:block' });
+      const colors = ['#f87171','#fb923c','#ef4444','#ffcf70','#fbbf24','#e879f9','#f59e0b','#facc15'];
+      DATA.codeCounts.forEach((c, i) => {
+        const y = 8 + i * 29;
+        svgC.appendChild(el('text', { x: 245, y: y + 14, fill: '#cbd5e1', 'font-size': 11, 'text-anchor': 'end', text: c.label }));
+        const w = Math.max(8, (c.count / maxC) * 240);
+        svgC.appendChild(el('rect', { x: 255, y: y + 3, width: w, height: 15, rx: 3, fill: colors[i % colors.length] }));
+        svgC.appendChild(el('text', { x: 255 + w + 8, y: y + 14, fill: '#eaf0f6', 'font-size': 11, 'font-weight': 700, text: c.count }));
+      });
+      const cc = document.getElementById('chartCodes');
+      cc.innerHTML = ''; cc.appendChild(svgC);
+
+      // 3. Priority bars + Method donut
+      const sp = document.getElementById('chartSplit');
+      sp.innerHTML = '';
+      const svgS = el('svg', { viewBox: '0 0 520 220', width: '100%', style: 'display:block' });
+      svgS.appendChild(el('text', { x: 10, y: 18, fill: '#9eb0c2', 'font-size': 11, 'font-weight': 700, text: 'ƯU TIÊN (125 TC)' }));
+      const pColors = { P0: '#f87171', P1: '#ffcf70', P2: '#7dd3fc', P3: '#94a3b8' };
+      DATA.priorities.forEach((p, i) => {
+        const y = 32 + i * 38;
+        svgS.appendChild(el('text', { x: 10, y: y + 14, fill: pColors[p.level], 'font-size': 12, 'font-weight': 800, text: p.level }));
+        const w = (p.total / 65) * 180;
+        svgS.appendChild(el('rect', { x: 42, y: y + 3, width: w, height: 16, rx: 4, fill: pColors[p.level] }));
+        svgS.appendChild(el('text', { x: 48 + w, y: y + 14, fill: '#eaf0f6', 'font-size': 11, text: `${p.total} (${p.detail})` }));
+      });
+
+      // Donut for methods
+      const cx = 395, cy = 94, r = 46, C = 2 * Math.PI * r;
+      svgS.appendChild(el('text', { x: cx, y: 18, fill: '#9eb0c2', 'font-size': 11, 'font-weight': 700, 'text-anchor': 'middle', text: 'PHƯƠNG THỨC' }));
+      let offset = 0;
+      const mCols = ['#70d6b0', '#7dd3fc', '#ffcf70'];
+      DATA.methods.forEach((m, i) => {
+        const len = (m.count / DATA.kpi.total) * C;
+        svgS.appendChild(el('circle', {
+          cx, cy, r, fill: 'none', stroke: mCols[i], 'stroke-width': 20,
+          'stroke-dasharray': `${len} ${C - len}`, 'stroke-dashoffset': -offset,
+          transform: `rotate(-90 ${cx} ${cy})`
+        }));
+        offset += len;
+        const ly = 172 + i * 16;
+        svgS.appendChild(el('rect', { x: 325, y: ly - 8, width: 9, height: 9, rx: 2, fill: mCols[i] }));
+        svgS.appendChild(el('text', { x: 339, y: ly, fill: '#cbd5e1', 'font-size': 10.5, text: `${m.method}: ${m.count} (${m.pct}%)` }));
+      });
+      svgS.appendChild(el('text', { x: cx, y: cy + 5, fill: '#eaf0f6', 'font-size': 17, 'font-weight': 800, 'text-anchor': 'middle', text: '125' }));
+      sp.appendChild(svgS);
+
+      // 4. Harness controls
+      document.getElementById('controlsRow').innerHTML = DATA.meta.harnessControls.map(c =>
+        `<div class="ctrl-card"><strong>✓ ${esc(c.id)}</strong><span class="muted">${esc(c.note)}</span></div>`
+      ).join('');
+    }
+
+    function renderDriveAndFindings() {
+      const L = DATA.links;
+      const items = [
+        { kind: 'Google Drive Folder', name: 'HUHS-QA-Docs', note: 'Thư mục chứa Excel, Docs & báo cáo', url: L.driveDocsFolder },
+        { kind: 'Excel · 8 Sheets', name: 'HUHS_QA_Checklist_FeatureMap.xlsx', note: '125 TC, dropdown, công thức, 2 biểu đồ', url: L.driveExcel },
+        { kind: 'Word / Docs', name: 'HUHS_QA_BaoCao_Va_FeatureMap.docx', note: 'Báo cáo tổng hợp & bảng 35+1 lỗi', url: L.driveDocx },
+        { kind: 'Video MP4 · H.264', name: 'spatial_rooms_5.mp4', note: 'Smoke va chạm R5 (960×640, 5.3 MB)', url: L.driveVideoR5 },
+        { kind: 'Markdown Report', name: 'SYNTHESIS.md', note: 'Tổng hợp Arena & chấm chéo QA-Tester', url: L.driveSynthesis },
+        { kind: 'Markdown Ref', name: 'bug-signatures.md', note: 'Chữ ký lỗi đối chiếu dòng mã gốc', url: L.driveBugSignatures },
+        { kind: 'Patrol Full (189s)', name: 'patrol_summary_full.md', note: '35 phát hiện đầy đủ trên Room 5', url: L.drivePatrolFull },
+        { kind: 'Patrol Final (125s)', name: 'patrol_summary_final.md', note: '34 phát hiện + 1 teleport chưa KL', url: L.drivePatrolFinal },
+      ];
+      document.getElementById('driveGrid').innerHTML = items.map(it =>
+        `<a class="drive-card" href="${esc(it.url)}" target="_blank" rel="noopener"><span class="kind">${esc(it.kind)}</span><span class="name">${esc(it.name)} ↗</span><span class="note">${esc(it.note)}</span></a>`
+      ).join('');
+
+      const codes = [...new Set(DATA.findings.map(f => f.code))].sort();
+      const selCode = document.getElementById('findingCode');
+      selCode.innerHTML = `<option value="">Tất cả mã phát hiện (${DATA.findings.length})</option>` + codes.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      const owners = [...new Set(DATA.findings.map(f => f.owner))].sort();
+      const selOwner = document.getElementById('findingOwner');
+      selOwner.innerHTML = `<option value="">Tất cả phụ trách</option>` + owners.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('');
+
+      const draw = () => {
+        const q = document.getElementById('findingSearch').value.trim().toLowerCase();
+        const code = selCode.value;
+        const owner = selOwner.value;
+        const rows = DATA.findings.filter(f => {
+          if (code && f.code !== code) return false;
+          if (owner && f.owner !== owner) return false;
+          if (q && !`${f.num} ${f.code} ${f.entity} ${f.position} ${f.desc} ${f.owner}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+        document.getElementById('findingCount').textContent = `Hiển thị ${rows.length}/${DATA.findings.length} mục`;
+        document.getElementById('findingsBody').innerHTML = rows.map(f => `
+          <tr>
+            <td class="mono">${f.num}</td>
+            <td class="mono" style="font-size:11.5px">${esc(f.code)}</td>
+            <td><span class="pill ${f.severity === 'Cao' ? 'pill-high' : 'pill-med'}">${esc(f.severity)}</span></td>
+            <td><strong>${esc(f.entity)}</strong><div class="muted mono" style="font-size:11px">${esc(f.position)}</div></td>
+            <td>${esc(f.desc)}</td>
+            <td>${esc(f.confidence)}</td>
+            <td style="white-space:nowrap">${esc(f.run)}</td>
+            <td style="white-space:nowrap">${esc(f.owner)}</td>
+            <td><span class="pill ${f.status === 'Mở' ? 'pill-high' : 'pill-med'}">${esc(f.status)}</span></td>
+          </tr>
+        `).join('');
+      };
+      document.getElementById('findingSearch').addEventListener('input', draw);
+      selCode.addEventListener('change', draw);
+      selOwner.addEventListener('change', draw);
+      draw();
+    }
+
+    function switchTab(id) {
+      document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+      ['flowchart','spatial','analytics','findings'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== id);
+      });
+      history.replaceState(null, '', `#${id}`);
+    }
+
+    document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+    document.querySelectorAll('#flowFilters .chip').forEach(ch => ch.addEventListener('click', () => {
+      document.querySelectorAll('#flowFilters .chip').forEach(x => x.classList.remove('active'));
+      ch.classList.add('active');
+      renderFlowchart(ch.dataset.filter);
+    }));
+    document.querySelectorAll('[data-layer]').forEach(ch => ch.addEventListener('click', () => {
+      const k = ch.dataset.layer;
+      if (activeLayers.has(k)) { activeLayers.delete(k); ch.classList.remove('active'); }
+      else { activeLayers.add(k); ch.classList.add('active'); }
+      renderSpatialMap();
+    }));
+    document.getElementById('zoomIn').addEventListener('click', () => { mapZoom = Math.min(2.4, +(mapZoom + 0.25).toFixed(2)); document.getElementById('zoomReset').textContent = `${Math.round(mapZoom*100)}%`; renderSpatialMap(); });
+    document.getElementById('zoomOut').addEventListener('click', () => { mapZoom = Math.max(0.75, +(mapZoom - 0.25).toFixed(2)); document.getElementById('zoomReset').textContent = `${Math.round(mapZoom*100)}%`; renderSpatialMap(); });
+    document.getElementById('zoomReset').addEventListener('click', () => { mapZoom = 1; document.getElementById('zoomReset').textContent = '100%'; renderSpatialMap(); });
+
+    fetch('./data.json')
+      .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+      .then(d => {
+        DATA = d;
+        document.getElementById('baselinePill').textContent = d.meta.baseline;
+        document.getElementById('navDocs').href = d.links.driveDocsFolder;
+        document.getElementById('navVideos').href = d.links.driveVideosFolder;
+        renderKPIs(d);
+        renderFlowchart('all');
+        renderSpatialMap();
+        renderAnalytics();
+        renderDriveAndFindings();
+        showFlowDetail(d.flowLayers[2].nodes[0], d.flowLayers[2]);
+        const h = location.hash.replace('#', '');
+        if (['flowchart','spatial','analytics','findings'].includes(h)) switchTab(h);
+      })
+      .catch(err => {
+        document.getElementById('flowContainer').innerHTML = `<div style="padding:20px;color:#f87171">Không nạp được data.json: ${esc(err.message)}</div>`;
+      });
+  </script>
+</body>
+</html>
