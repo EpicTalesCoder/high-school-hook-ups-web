@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>HUHS Vision Bot · Debug</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f151b;
+      --panel: #16202a;
+      --panel2: #1c2834;
+      --line: #2d3d4d;
+      --ink: #eaf0f6;
+      --muted: #9eb0c2;
+      --building: #4ade80;
+      --npc: #facc15;
+      --accent: #70d6b0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 14px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+    }
+    h1 { margin: 0; font-size: 18px; }
+    .sub { font-size: 12.5px; color: var(--muted); }
+    .nav { display: flex; gap: 8px; }
+    .btn {
+      color: var(--ink);
+      text-decoration: none;
+      background: var(--panel2);
+      border: 1px solid var(--line);
+      padding: 7px 12px;
+      border-radius: 7px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn:hover, .btn.active { border-color: var(--accent); color: var(--accent); }
+    main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      gap: 18px;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .stage-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .img-box {
+      position: relative;
+      width: 100%;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #0a0f14;
+      border: 1px solid var(--line);
+    }
+    .img-box img {
+      display: block;
+      width: 100%;
+      height: auto;
+      image-rendering: pixelated;
+    }
+    .img-box svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    h2 { margin: 0 0 10px; font-size: 15px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    th, td {
+      text-align: left;
+      padding: 7px 6px;
+      border-bottom: 1px solid var(--line);
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 6px;
+    }
+    .dot-building { background: var(--building); }
+    .dot-npc { background: var(--npc); }
+    .tpl-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+    }
+    .tpl-card {
+      background: var(--panel2);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .tpl-card img {
+      width: 56px;
+      height: 56px;
+      object-fit: contain;
+      image-rendering: pixelated;
+      background: #0e141a;
+      border-radius: 6px;
+      padding: 4px;
+    }
+    .tpl-card strong { display: block; font-size: 13px; }
+    .tpl-card small { display: block; color: var(--muted); font-size: 11.5px; }
+    @media (max-width: 860px) {
+      .stage-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Vision Bot · Detection Visualizer</h1>
+      <div class="sub">Kết quả mẫu từ <code>vision-bot</code> (template matching, 5/5 test đạt).</div>
+    </div>
+    <div class="nav">
+      <a class="btn" href="../">← Debug Hub</a>
+      <a class="btn" href="../../">Mở game</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="toolbar">
+      <div class="tabs" id="sampleTabs"></div>
+      <label class="toggle">
+        <input type="checkbox" id="toggleBoxes" checked>
+        Hiện bounding box
+      </label>
+    </div>
+
+    <div class="stage-grid">
+      <div class="card">
+        <div class="img-box">
+          <img id="sampleImg" alt="Game sample screenshot">
+          <svg id="boxLayer" preserveAspectRatio="none"></svg>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Kết quả phát hiện</h2>
+        <table>
+          <thead>
+            <tr><th>Nhãn</th><th>Điểm</th><th>Toạ độ (px)</th></tr>
+          </thead>
+          <tbody id="detRows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Thư viện mẫu (<code>templates/</code>)</h2>
+      <div class="tpl-grid" id="tplGrid"></div>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+      let data = null;
+      let activeSampleId = null;
+
+      function renderSample() {
+        const s = data.samples.find((x) => x.id === activeSampleId) || data.samples[0];
+        if (!s) return;
+        const img = document.getElementById("sampleImg");
+        const svg = document.getElementById("boxLayer");
+        const showBoxes = document.getElementById("toggleBoxes").checked;
+
+        img.src = s.image;
+        svg.setAttribute("viewBox", `0 0 ${s.width} ${s.height}`);
+        svg.innerHTML = showBoxes ? s.detections.map((d) => {
+          const color = d.category === "building" ? "#4ade80" : "#facc15";
+          const b = d.box;
+          const labelY = Math.max(16, b.y - 6);
+          return `
+            <rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" fill="none" stroke="${color}" stroke-width="3" />
+            <rect x="${b.x}" y="${labelY - 14}" width="${Math.min(260, d.label.length * 7.5 + 48)}" height="18" rx="3" fill="rgba(10,15,20,0.86)" />
+            <text x="${b.x + 6}" y="${labelY - 1}" fill="${color}" font-size="12" font-family="ui-monospace, monospace" font-weight="700">${d.label} (${d.confidence.toFixed(2)})</text>
+          `;
+        }).join("") : "";
+
+        document.getElementById("detRows").innerHTML = s.detections.map((d) => `
+          <tr>
+            <td><span class="dot dot-${d.category}"></span>${d.label}</td>
+            <td><strong>${d.confidence.toFixed(3)}</strong></td>
+            <td><code>x:${d.box.x} y:${d.box.y} (${d.box.width}×${d.box.height})</code></td>
+          </tr>
+        `).join("");
+
+        document.querySelectorAll("#sampleTabs .btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.id === s.id);
+        });
+      }
+
+      fetch("detections.json")
+        .then((r) => r.json())
+        .then((json) => {
+          data = json;
+          activeSampleId = json.samples[0].id;
+          const tabs = document.getElementById("sampleTabs");
+          tabs.innerHTML = json.samples.map((s) => `<button class="btn" data-id="${s.id}" type="button">${s.title}</button>`).join("");
+          tabs.querySelectorAll(".btn").forEach((b) => {
+            b.addEventListener("click", () => { activeSampleId = b.dataset.id; renderSample(); });
+          });
+          document.getElementById("tplGrid").innerHTML = json.templates.map((t) => `
+            <div class="tpl-card">
+              <img src="${t.file}" alt="${t.label}">
+              <div>
+                <strong>${t.label}</strong>
+                <small>Loại: ${t.category} · Ngưỡng: ${t.threshold}</small>
+              </div>
+            </div>
+          `).join("");
+          renderSample();
+        });
+
+      document.getElementById("toggleBoxes").addEventListener("change", renderSample);
+    })();
+  </script>
+</body>
+</html>
