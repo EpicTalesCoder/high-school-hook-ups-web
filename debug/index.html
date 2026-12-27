@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>HUHS Debug Hub</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f151b;
+      --panel: #17212b;
+      --panel-hover: #1d2a36;
+      --line: #314150;
+      --ink: #eaf0f6;
+      --muted: #9fb0c2;
+      --accent: #70d6b0;
+      --warn: #ffcf70;
+      --pink: #f472b6;
+      --blue: #7dd3fc;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top right, #1b2838 0%, var(--bg) 52%);
+      color: var(--ink);
+      font: 15px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .wrap {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 36px 20px 56px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 28px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--line);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .badge {
+      background: linear-gradient(135deg, #db2777, #9333ea);
+      color: #fff;
+      font-weight: 800;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      padding: 5px 10px;
+      border-radius: 999px;
+    }
+    h1 { margin: 0; font-size: 24px; letter-spacing: -0.02em; }
+    .subtitle { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+    .pill-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--ink);
+      text-decoration: none;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .pill-link:hover { border-color: var(--accent); color: var(--accent); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 20px;
+      text-decoration: none;
+      color: inherit;
+      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+      background: var(--panel-hover);
+    }
+    .tag {
+      display: inline-block;
+      width: fit-content;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+    .tag-map { color: var(--accent); background: #14322a; border-color: #26594a; }
+    .tag-plan { color: var(--warn); background: #362a16; border-color: #6b5227; }
+    .tag-vision { color: var(--blue); background: #132c3d; border-color: #235473; }
+    .card h2 { margin: 0; font-size: 18px; }
+    .card p { margin: 0; color: var(--muted); font-size: 14px; flex: 1; }
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+      padding-top: 10px;
+      border-top: 1px solid rgba(255,255,255,0.06);
+    }
+    .meta strong { color: var(--accent); }
+    .note {
+      margin-top: 24px;
+      padding: 14px 16px;
+      border-radius: 10px;
+      background: rgba(23, 33, 43, 0.72);
+      border: 1px solid var(--line);
+      font-size: 13px;
+      color: var(--muted);
+    }
+    code {
+      background: #101720;
+      border: 1px solid #283645;
+      padding: 1px 6px;
+      border-radius: 5px;
+      color: #d6e4f2;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <div class="brand">
+          <span class="badge">HUHS DEBUG</span>
+          <h1>Debug &amp; Visualization Hub</h1>
+        </div>
+        <p class="subtitle">Công cụ trực quan hoá tính năng, bố cục map và nhận diện hình ảnh. Tách biệt hoàn toàn khỏi runtime game.</p>
+      </div>
+      <a class="pill-link" href="../">← Mở game chính</a>
+    </header>
+
+    <main class="grid">
+      <a class="card" href="feature-map/">
+        <span class="tag tag-map">Feature Map</span>
+        <h2>Bản đồ tính năng</h2>
+        <p>Tra cứu nhanh 7 nhóm tính năng chính, đường mở từ góc nhìn người chơi, phím tắt, selector Playwright và các bẫy đã xác nhận.</p>
+        <div class="meta">
+          <span>Mốc: <code>origin/main · e6c7447</code></span>
+          <strong>Mở →</strong>
+        </div>
+      </a>
+
+      <a class="card" href="campus-planner/">
+        <span class="tag tag-plan">Layout Draft</span>
+        <h2>Campus Layout Planner</h2>
+        <p>Kéo thả toà nhà, cổng, quầy ăn, biển báo trên lưới 16px (`212×92` tile), chỉnh toạ độ cửa/va chạm và xuất/nhập JSON.</p>
+        <div class="meta">
+          <span>Bản nháp · không sửa code game</span>
+          <strong>Mở →</strong>
+        </div>
+      </a>
+
+      <a class="card" href="vision/">
+        <span class="tag tag-vision">Vision Bot</span>
+        <h2>Nhận diện hình ảnh (Prototype)</h2>
+        <p>Xem trực quan bounding box toà nhà và NPC từ bộ dò mẫu (template matching), kèm điểm tin cậy và thư viện ảnh mẫu.</p>
+        <div class="meta">
+          <span>5/5 test đạt · 1 toà nhà, 2 NPC</span>
+          <strong>Mở →</strong>
+        </div>
+      </a>
+    </main>
+
+    <div class="note">
+      <strong>Lưu ý:</strong> Toàn bộ nội dung trong <code>/debug/</code> là công cụ tĩnh chỉ đọc (riêng Campus Layout Planner lưu nháp trong <code>localStorage</code> trình duyệt). Không ảnh hưởng đến save game hay tài nguyên runtime trong <code>js/</code> và <code>assets/</code>.
+    </div>
+  </div>
+</body>
+</html>
