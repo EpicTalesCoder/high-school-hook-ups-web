@@ -9,8 +9,8 @@
 </head><body>
 <header><div><h1>Campus Layout Planner</h1><p>Arrange proposed map assets before changing game code.</p></div><div style="display:flex;gap:8px;align-items:center"><a href="../" style="color:#70d6b0;text-decoration:none;border:1px solid #354453;padding:7px 10px;border-radius:7px;font-size:13px">← Debug Hub</a><div class="draft">DRAFT · NOT IN GAME</div></div></header>
 <main class="layout">
-<aside><h2>Asset palette</h2><p class="hint">Drag an item onto the map. Drag placed items to move them.</p><div class="palette" id="palette"></div><div class="legend">Coordinates are <b>tile x/y</b>, origin at top-left.</div></aside>
-<section class="work"><div class="toolbar"><button id="gridBtn">Hide grid</button><button id="coordsBtn">Hide coordinates</button><button id="rotateBtn" title="Rotate selected asset clockwise">Rotate 90°</button><button id="deleteBtn">Remove selected</button><label>Grid: 16 px per tile · map: 212 × 92 tiles</label></div><div class="mapwrap" id="map"><img src="assets/campus-background-approx.png" alt="Approximate campus map"><div class="grid" id="grid"></div><div class="coords" id="coords"></div></div><div class="mapnote"><b>Approximate background:</b> this is a reference composite, not a guaranteed in-game camera/map boundary. Coordinates are relative to this 3392×1472 image; one tile = 16 source-image pixels. Confirm against the original game map before implementation.</div><div class="status" id="status" aria-live="polite"></div></section>
+<aside><h2>Asset palette</h2><p class="hint">Drag an item onto the map. Drag placed items to move them.</p><div id="paletteFilters" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px"></div><div class="palette" id="palette" style="max-height:58vh;overflow-y:auto"></div><div class="legend">Coordinates are <b>tile x/y</b>, origin at top-left.</div></aside>
+<section class="work"><div class="toolbar"><button id="gridBtn">Hide grid</button><button id="coordsBtn">Hide coordinates</button><button id="rotateBtn" title="Rotate selected asset clockwise">Rotate 90°</button><button id="bgBtn" title="Switch background between approximate original and clean Flow ground">Use Flow clean ground</button><button id="deleteBtn">Remove selected</button><label>Grid: 16 px per tile · map: 212 × 92 tiles</label></div><div class="mapwrap" id="map"><img id="bgImg" src="assets/campus-background-approx.png" alt="Approximate campus map"><div class="grid" id="grid"></div><div class="coords" id="coords"></div></div><div class="mapnote"><b>Approximate background:</b> this is a reference composite, not a guaranteed in-game camera/map boundary. Coordinates are relative to this 3392×1472 image; one tile = 16 source-image pixels. Confirm against the original game map before implementation.</div><div class="status" id="status" aria-live="polite"></div></section>
 <aside class="right"><h2>Selected placement</h2><p class="hint">Click a placed item to edit its exact tile coordinates and label.</p><div class="fields"><label>Label<input id="label" placeholder="e.g. West entrance"></label><label>Tile X<input id="x" type="number" min="0" max="211"></label><label>Tile Y<input id="y" type="number" min="0" max="91"></label><label>Rotation<input id="rotation" type="number" min="0" max="359" step="90"></label><label>Footprint width (tiles)<input id="footprintW" type="number" min="1" max="212"></label><label>Footprint height (tiles)<input id="footprintH" type="number" min="1" max="92"></label><label>Door X offset (optional)<input id="doorX" type="number" min="0" max="211" placeholder="none"></label><label>Door Y offset (optional)<input id="doorY" type="number" min="0" max="91" placeholder="none"></label><label style="grid-column:1/-1">Collision tiles (offsets x,y; one per line)<textarea id="collisionTiles" placeholder="0,0&#10;1,0&#10;1,1"></textarea></label><label style="grid-column:1/-1">Notes<textarea id="notes" placeholder="Placement rationale or follow-up"></textarea></label></div><div class="actions"><button id="exportBtn">Export placement JSON</button><button id="importBtn">Import placement JSON</button><input type="file" id="file" accept="application/json,.json" hidden><button id="resetBtn" class="danger">Reset all placements</button></div></aside>
 </main>
 <script>
@@ -41,7 +41,7 @@ function point(e){const r=map.getBoundingClientRect();return{x:(e.clientX-r.left
 function startMove(e){if(e.button!==0)return;e.preventDefault();e.stopPropagation();const el=e.currentTarget,p=placements.find(q=>q.uid===el.dataset.uid),pt=point(e);selected=p.uid;drag={p,dx:pt.x/TILE-p.x,dy:pt.y/TILE-p.y};map.setPointerCapture(e.pointerId);render();map.addEventListener('pointermove',move);map.addEventListener('pointerup',end,{once:true})}
 function move(e){if(!drag)return;const pt=point(e),a=asset(drag.p.id);drag.p.x=clamp(pt.x/TILE-drag.dx,0,212-a.w);drag.p.y=clamp(pt.y/TILE-drag.dy,0,92-a.h);render()}
 function end(){map.removeEventListener('pointermove',move);drag=null;save()}
-assets.forEach(a=>{const el=document.createElement('div');el.className='asset';el.draggable=true;el.innerHTML=`<img src="${a.src}" alt=""><span></span>`;el.querySelector('span').textContent=a.name;el.addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain',a.id));el.addEventListener('click',()=>{const p=placements.length?placements[placements.length-1]:null;if(p&&selected){const q=placements.find(v=>v.uid===selected);if(q){q.id=a.id;q.label=a.name;save();return}}place(a.id,Math.floor(212/2),Math.floor(92/2))});palette.append(el)});
+// Palette rendered by renderPalette() below (supports Original + sliced Flow assets)
 map.addEventListener('dragover',e=>e.preventDefault());map.addEventListener('drop',e=>{e.preventDefault();const id=e.dataTransfer.getData('text/plain'),pt=point(e);if(asset(id))place(id,Math.floor(pt.x/TILE),Math.floor(pt.y/TILE))});map.addEventListener('click',()=>select(null));
 ['label','x','y','rotation','footprintW','footprintH','doorX','doorY','collisionTiles','notes'].forEach(k=>$(k).addEventListener('input',()=>{const p=placements.find(q=>q.uid===selected);if(!p)return;const val=$(k).value;if(k==='label'||k==='notes')p[k]=val;else if(k==='collisionTiles'){const rows=val.split(/[\r\n;]+/).map(s=>s.trim()).filter(Boolean),parsed=[];for(const row of rows){const m=row.match(/^(\d+)\s*,\s*(\d+)$/);if(!m){say('Collision tiles must be x,y offsets, one pair per line.');return}parsed.push([Number(m[1]),Number(m[2])])}if(parsed.some(([x,y])=>x>=p.footprintW||y>=p.footprintH)){say('Collision tile offsets must fit inside the footprint.');return}p.collisionTiles=parsed}else{if(val.trim()===''){if(k==='doorX'||k==='doorY')p.door=null;else return;save();return}const n=Number(val);if(!Number.isFinite(n))return;if(k==='doorX'||k==='doorY'){const old=p.door||{x:0,y:0};old[k==='doorX'?'x':'y']=clamp(n,0,(k==='doorX'?p.footprintW:p.footprintH)-1);p.door=old}else if(k==='footprintW'){p.footprintW=clamp(n,1,212);clampPlacement(p);if(p.door)p.door.x=Math.min(p.door.x,p.footprintW-1);p.collisionTiles=p.collisionTiles.filter(([x])=>x<p.footprintW)}else if(k==='footprintH'){p.footprintH=clamp(n,1,92);clampPlacement(p);if(p.door)p.door.y=Math.min(p.door.y,p.footprintH-1);p.collisionTiles=p.collisionTiles.filter(([,y])=>y<p.footprintH)}else if(k==='x')p.x=clamp(n,0,212-p.footprintW);else if(k==='y')p.y=clamp(n,0,92-p.footprintH);else p.rotation=((Math.round(n/90)*90)%360+360)%360}save()}));
 $('gridBtn').onclick=()=>{$('grid').classList.toggle('off');$('gridBtn').textContent=$('grid').classList.contains('off')?'Show grid':'Hide grid'};
@@ -52,6 +52,36 @@ $('resetBtn').onclick=()=>{if(!confirm('Remove every saved placement from this b
 $('exportBtn').onclick=()=>{const out={schema:'hshu-campus-layout-plan',version:1,map:{background:'campus-background-approx.png',sourceWidth:MW,sourceHeight:MH,tilePixels:TILE,columns:212,rows:92,coordinateOrigin:'top-left',approximate:true},placements:placements.map(({id,x,y,rotation,label,notes,footprintW,footprintH,door,collisionTiles})=>({id,x,y,rotation,label,notes,footprintW,footprintH,door,collisionTiles}))};const blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='campus-placement-plan.json';a.click();URL.revokeObjectURL(url);say(`Exported ${placements.length} placement(s) as JSON.`)};
 $('importBtn').onclick=()=>$('file').click();$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const data=JSON.parse(await f.text());if(!validPlan(data))throw Error('Plan shape or placement values are invalid.');placements=data.placements.map(q=>({...q,uid:crypto.randomUUID(),collisionTiles:q.collisionTiles||[],door:q.door??null}));selected=null;save();say(`Imported ${placements.length} placement(s).`)}catch(err){say(`Import failed: ${err.message}`)}e.target.value=''};
 function drawCoords(){let s='';for(let x=0;x<212;x+=10)s+=`<span style="position:absolute;left:${x/212*100}%;top:0">${x}</span>`;for(let y=10;y<92;y+=10)s+=`<span style="position:absolute;left:0;top:${y/92*100}%">${y}</span>`;$('coords').innerHTML=s}
-drawCoords();try{const saved=JSON.parse(localStorage.getItem(KEY)||'[]');if(Array.isArray(saved))placements=saved.filter(p=>asset(p.id)&&Number.isInteger(p.x)&&Number.isInteger(p.y)).map(p=>({...p,uid:p.uid||crypto.randomUUID()}))}catch{}render();
+drawCoords();
+let activeFilter='all';
+function renderPalette(){
+  palette.innerHTML='';
+  const shown=assets.filter(a=>activeFilter==='all'||(a.group||'original')===activeFilter);
+  shown.forEach(a=>{const el=document.createElement('div');el.className='asset';el.draggable=true;el.innerHTML=`<img src="${a.src}" alt=""><span></span>`;el.querySelector('span').textContent=a.name;el.addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain',a.id));el.addEventListener('click',()=>{place(a.id,Math.floor(212/2),Math.floor(92/2))});palette.append(el)});
+}
+const filterBar=$('paletteFilters');
+if(filterBar){
+  [['all','All'],['original','Original'],['building','Flow Bldgs'],['prop','Flow Props'],['npc','Flow NPCs']].forEach(([k,label])=>{
+    const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='font-size:11px;padding:4px 7px;border-radius:6px;background:#202d38;color:#e9eef4;border:1px solid #3b4a57;cursor:pointer';
+    b.onclick=()=>{activeFilter=k;renderPalette()};
+    filterBar.append(b);
+  });
+}
+let usingCleanBg=false;
+$('bgBtn').onclick=()=>{
+  usingCleanBg=!usingCleanBg;
+  $('bgImg').src=usingCleanBg?'assets/flow/ground-clean.png':'assets/campus-background-approx.png';
+  $('bgBtn').textContent=usingCleanBg?'Use original approx':'Use Flow clean ground';
+};
+fetch('assets/flow/manifest.json').then(r=>r.json()).then(list=>{
+  list.forEach(it=>{
+    const w=Math.max(2,Math.round(it.width/24));
+    const h=Math.max(2,Math.round(it.height/24));
+    assets.push({id:it.id,name:it.name,src:it.src,w:Math.min(24,w),h:Math.min(20,h),group:it.category});
+  });
+  renderPalette();
+  say(`Loaded ${list.length} sliced Flow PNG assets (transparent #FF00FF cutout).`);
+}).catch(()=>{renderPalette()});
+try{const saved=JSON.parse(localStorage.getItem(KEY)||'[]');if(Array.isArray(saved))placements=saved.filter(p=>asset(p.id)&&Number.isInteger(p.x)&&Number.isInteger(p.y)).map(p=>({...p,uid:p.uid||crypto.randomUUID()}))}catch{}render();
 })();
 </script></body></html>
