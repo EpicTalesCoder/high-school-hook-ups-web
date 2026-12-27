@@ -97,11 +97,11 @@ export const MINIGAME_SPAWNS = [
 ];
 
 // --- Custom feature: Toà Ngoại Ngữ (2 tầng, campus) + Lớp Tiếng Trung (phòng 2F, roomQ=2) ---
-// Campus building sits in the west courtyard at tiles x18..27, y46..54;
-// its door (tiles 22..23, row 54) warps into the NW classroom of room 2.
-// The 160x156 sprite leaves a 3-tile east walkway beside the main wing.
-export const FL_BUILDING_TILES = { x0: 18, y0: 46, x1: 27, y1: 54, doorTx: 22, doorTy: 54 };
-export const FL_BUILDING_SPRITE = { x: 18 * 16, y: 728, w: 160, h: 156, sortY: 868 };
+// Campus building sits in the east campus green at tiles x121..130, y26..34;
+// its south-facing door (tiles 125..126, row 34) warps into room 2's NW classroom.
+// The west walkway and south plaza remain open around its perimeter.
+export const FL_BUILDING_TILES = { x0: 121, y0: 26, x1: 130, y1: 34, doorTx: 125, doorTy: 34 };
+export const FL_BUILDING_SPRITE = { x: 121 * 16, y: 26 * 16 - 8, w: 160, h: 156, sortY: 26 * 16 + 132 };
 export const CN_CLASS_TILES = { x0: 1, y0: 6, x1: 17, y1: 17, teacherTx: 7, teacherTy: 8 };
 export const CN_CLASS_BOARD = { x: 102, y: 22, w: 100, h: 51 };
 export const CN_TEACHER_ID = 91001;
@@ -120,13 +120,13 @@ export const CAMPUS_SIGNS = [
   {
     id: "flSign",
     spriteKey: "campusSign",
-    x: 496,
-    y: 910,
+    x: 117 * 16,
+    y: 35 * 16 + 12,
     w: 24,
     h: 30,
-    sortY: 940,
+    sortY: 35 * 16 + 42,
     flipX: true,
-    solidTiles: [[31, 58]],
+    solidTiles: [[117, 36]],
     message: "Foreign Language Bldg (2F) - Chinese Class",
   },
   {
@@ -139,11 +139,11 @@ export const CAMPUS_SIGNS = [
     sortY: 1080,
     flipX: true,
     solidTiles: [[65, 66], [66, 66]],
-    message: "West Quad: Foreign Language & Theater",
+    message: "East Campus: Foreign Language Building (2F Chinese Class)",
   },
 ];
 export const CN_CLASS_SPAWN = { x: 224, y: 266 };       // inside classroom, north of door 01 exit trigger
-export const FL_DOOR_SPAWN = { x: 360, y: 900 };        // back on campus, south of FL door trigger
+export const FL_DOOR_SPAWN = { x: 125 * 16 + 8, y: 36 * 16 }; // back on campus, south of FL door trigger
 
 const ROOM5_CUSTOM_SOLID_TILES = new Set(
   [CAMPUS_GATE_GUARD, ...OUTSIDE_GATE_PROPS, ...CAMPUS_SIGNS]
@@ -2441,7 +2441,7 @@ export class WorldEngine {
   }
 
   _isSolidTile(tx, ty, gc) {
-    // Custom Toà Ngoại Ngữ footprint on campus (west brick plaza) and campus props/signs.
+    // Custom Toà Ngoại Ngữ footprint on campus (east green) and campus props/signs.
     if (this.roomQ === 5) {
       const b = FL_BUILDING_TILES;
       if (tx >= b.x0 && tx <= b.x1 && ty >= b.y0 && ty <= b.y1) {
