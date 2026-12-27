@@ -1,0 +1,735 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>HUHS Map &amp; NPC Inspector (9 Rooms) · Debug</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f151b;
+      --panel: #16202a;
+      --panel2: #1c2834;
+      --line: #2d3d4d;
+      --ink: #eaf0f6;
+      --muted: #9eb0c2;
+      --accent: #70d6b0;
+      --warn: #ffcf70;
+      --npc: #38bdf8;
+      --door: #4ade80;
+      --coll: #f87171;
+      --custom: #f472b6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 13.5px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 16.5px; }
+    .pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #14322a;
+      border: 1px solid #26594a;
+      color: var(--accent);
+    }
+    .nav { display: flex; gap: 8px; align-items: center; }
+    .btn {
+      color: var(--ink);
+      text-decoration: none;
+      background: var(--panel2);
+      border: 1px solid var(--line);
+      padding: 6px 11px;
+      border-radius: 7px;
+      font: inherit;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn.primary { background: #193b32; border-color: #2f705c; color: var(--accent); font-weight: 600; }
+    .layout {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 230px minmax(0, 1fr) 290px;
+    }
+    aside {
+      background: var(--panel);
+      border-right: 1px solid var(--line);
+      padding: 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    aside.right { border-right: none; border-left: 1px solid var(--line); }
+    h2 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .rooms { display: flex; flex-direction: column; gap: 4px; }
+    .room-btn {
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 7px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+      font: inherit;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .room-btn:hover { background: var(--panel2); color: var(--ink); }
+    .room-btn.active { background: #17302a; border-color: #2c6756; color: var(--accent); font-weight: 600; }
+    .room-btn small { font-family: ui-monospace, monospace; font-size: 11px; opacity: 0.8; }
+    .checks { display: flex; flex-direction: column; gap: 6px; }
+    .check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: #d6e2ef;
+      cursor: pointer;
+    }
+    .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+    .stage {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      background: #0a0f14;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      padding: 8px 12px;
+      background: #121a23;
+      border-bottom: 1px solid var(--line);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .toolbar code {
+      background: #0c1218;
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: var(--ink);
+      font-size: 11.5px;
+    }
+    .canvas-wrap {
+      flex: 1;
+      overflow: auto;
+      position: relative;
+      padding: 16px;
+    }
+    canvas {
+      display: block;
+      image-rendering: pixelated;
+      background: #070b0f;
+      border: 1px solid #354759;
+      cursor: crosshair;
+      transform-origin: top left;
+    }
+    .status {
+      padding: 6px 12px;
+      background: #121a23;
+      border-top: 1px solid var(--line);
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .entity-list { display: flex; flex-direction: column; gap: 4px; max-height: 270px; overflow-y: auto; }
+    .ent-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: var(--panel2);
+      border: 1px solid transparent;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .ent-row:hover { border-color: #465d73; }
+    .ent-row.selected { border-color: var(--accent); background: #17302a; }
+    .ent-row .tag { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; }
+    .tag-npc { background: #123146; color: var(--npc); }
+    .tag-door { background: #143322; color: var(--door); }
+    .tag-custom { background: #3b1730; color: var(--custom); }
+    .tag-other { background: #26313d; color: var(--muted); }
+    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .fields label { display: block; font-size: 11px; color: var(--muted); }
+    .fields input {
+      width: 100%;
+      margin-top: 3px;
+      background: #0d141b;
+      border: 1px solid var(--line);
+      color: var(--ink);
+      padding: 6px 7px;
+      border-radius: 6px;
+      font: 12px ui-monospace, monospace;
+    }
+    .hint { font-size: 11.5px; color: var(--muted); margin: 0; }
+    .actions { display: flex; flex-direction: column; gap: 6px; }
+    @media (max-width: 980px) {
+      body { height: auto; }
+      .layout { grid-template-columns: 1fr; }
+      aside, aside.right { border: none; border-bottom: 1px solid var(--line); }
+      .canvas-wrap { min-height: 420px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Map &amp; NPC Inspector (Real Data)</h1>
+      <span class="pill">assets/bin/ · 9 phòng</span>
+    </div>
+    <div class="nav">
+      <a class="btn" href="../campus-planner/">Campus Planner</a>
+      <a class="btn" href="../">← Debug Hub</a>
+      <a class="btn" href="../../">Mở game</a>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <div>
+        <h2>Chọn phòng (ROOM_SPECS)</h2>
+        <div class="rooms" id="roomList"></div>
+      </div>
+
+      <div>
+        <h2>Bật / Tắt từng lớp</h2>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="chkBase" checked> <span class="swatch" style="background:#cbd5e1"></span> Base Tile Layer (0)</label>
+          <label class="check"><input type="checkbox" id="chkOverlay" checked> <span class="swatch" style="background:#70d6b0"></span> Overlay Layer (1)</label>
+          <label class="check"><input type="checkbox" id="chkGrid"> <span class="swatch" style="background:#64748b"></span> Lưới tile (16×16 px)</label>
+          <label class="check"><input type="checkbox" id="chkColl" checked> <span class="swatch" style="background:#f87171"></span> Va chạm (Collision)</label>
+          <label class="check"><input type="checkbox" id="chkCustom" checked> <span class="swatch" style="background:#f472b6"></span> Custom Props (hardcode)</label>
+          <label class="check"><input type="checkbox" id="chkNpc" checked> <span class="swatch" style="background:#38bdf8"></span> NPC (type 4)</label>
+          <label class="check"><input type="checkbox" id="chkOther" checked> <span class="swatch" style="background:#4ade80"></span> Cửa / Trigger / Props gốc</label>
+        </div>
+      </div>
+
+      <div>
+        <h2>Zoom</h2>
+        <div style="display:flex;gap:6px;align-items:center">
+          <button class="btn" id="zoomOut" type="button">−</button>
+          <span id="zoomLabel" style="min-width:44px;text-align:center;font-family:ui-monospace,monospace">1.0×</span>
+          <button class="btn" id="zoomIn" type="button">+</button>
+          <button class="btn" id="zoomFit" type="button">Fit</button>
+        </div>
+      </div>
+    </aside>
+
+    <section class="stage">
+      <div class="toolbar">
+        <span id="roomMeta">Đang nạp packs từ <code>assets/bin/</code>...</span>
+        <span id="cursorCoord"></span>
+      </div>
+      <div class="canvas-wrap" id="canvasWrap">
+        <canvas id="mapCanvas" width="400" height="240"></canvas>
+      </div>
+      <div class="status">
+        <span id="statusText">Chờ dữ liệu...</span>
+        <span>Kéo trực tiếp NPC hoặc Custom Prop trên map để chỉnh vị trí (lưu override cục bộ).</span>
+      </div>
+    </section>
+
+    <aside class="right">
+      <div>
+        <h2>Đối tượng đang chọn</h2>
+        <p class="hint" id="selHint">Click vào 1 NPC / prop trên map hoặc danh sách bên dưới.</p>
+        <div class="fields" style="margin-top:8px">
+          <label style="grid-column:1/-1">Tên / ID<input id="selName" disabled></label>
+          <label>Pixel X<input id="selX" type="number" disabled></label>
+          <label>Pixel Y<input id="selY" type="number" disabled></label>
+          <label>Tile X<input id="selTx" type="number" disabled></label>
+          <label>Tile Y<input id="selTy" type="number" disabled></label>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn primary" id="btnExport" type="button">Xuất overrides JSON</button>
+        <button class="btn" id="btnResetRoom" type="button">Khôi phục vị trí gốc phòng này</button>
+      </div>
+
+      <div>
+        <h2 id="entCountHeading">Thực thể trong phòng (0)</h2>
+        <div class="entity-list" id="entityList"></div>
+      </div>
+    </aside>
+  </div>
+
+  <script type="module">
+    import { PackStore, LeReader } from "../../js/pack_loader.js";
+    import { TilemapEngine, ROOM_SPECS, TILE_SIZE } from "../../js/tilemap.js";
+
+    const CUSTOM_BY_ROOM = {
+      5: [
+        { id: "flBuilding", label: "FL Building (hardcoded)", kind: "custom", x: 288, y: 728, w: 160, h: 156, img: "../../assets/custom/fl-building.png", solidTiles: [] },
+        { id: "flSign", label: "FL Sign (hardcoded)", kind: "custom", x: 496, y: 910, w: 24, h: 30, img: "../../assets/custom/campus-sign.png", solidTiles: [[31, 58]] },
+        { id: "gateInsideSign", label: "Gate Inside Sign", kind: "custom", x: 1044, y: 1050, w: 24, h: 30, img: "../../assets/custom/campus-sign.png", solidTiles: [[65, 66], [66, 66]] },
+        { id: "gateGuard", label: "Gate Guard (hardcoded sprite!)", kind: "custom", x: 1100, y: 1136, w: 24, h: 48, img: "../../assets/custom/gate-guard.png", solidTiles: [[69, 73]] },
+        { id: "busStop", label: "Bus Stop", kind: "custom", x: 1024, y: 1142, w: 22, h: 48, img: "../../assets/custom/bus-stop.png", solidTiles: [[64, 74]] },
+        { id: "foodStall1", label: "Food Stall 1", kind: "custom", x: 1392, y: 1140, w: 54, h: 56, img: "../../assets/custom/food-stall-1.png", solidTiles: [[87, 73], [88, 73], [89, 73], [87, 74], [88, 74], [89, 74]] },
+        { id: "foodStall2", label: "Food Stall 2", kind: "custom", x: 1472, y: 1140, w: 54, h: 56, img: "../../assets/custom/food-stall-2.png", solidTiles: [[92, 73], [93, 73], [94, 73], [92, 74], [93, 74], [94, 74]] },
+      ],
+      2: [
+        { id: "cnBoard", label: "Chinese Classroom Board", kind: "custom", x: 102, y: 22, w: 100, h: 51, img: "../../assets/custom/cn-classroom-board.png", solidTiles: [] },
+        { id: "cnTeacher91001", label: "Cô Lan (CN_TEACHER_ID 91001)", kind: "npc", x: 7 * 16, y: 8 * 16, w: 24, h: 36, img: null, solidTiles: [] },
+      ],
+    };
+
+    const STORE_KEY = "huhs-map-inspector-overrides-v1";
+    const OP_NAMES = {
+      4: "NPC",
+      5: "Door/Warp",
+      6: "Prop/Sprite",
+      7: "Waypoint/POI",
+      8: "Trigger",
+      11: "Trigger11",
+      19: "ClipRect",
+    };
+
+    let packs = null;
+    let tilemap = null;
+    let currentRoom = 5;
+    let zoom = 1;
+    let entities = [];
+    let selectedId = null;
+    let dragState = null;
+    const imgCache = new Map();
+    let overrides = {};
+    try { overrides = JSON.parse(localStorage.getItem(STORE_KEY) || "{}"); } catch {}
+
+    const canvas = document.getElementById("mapCanvas");
+    const ctx = canvas.getContext("2d");
+    const baseBuffer = document.createElement("canvas");
+    const overlayBuffer = document.createElement("canvas");
+
+    function setStatus(s) { document.getElementById("statusText").textContent = s; }
+
+    function skipScriptBlock(r) {
+      // Mirrors minimal skip logic for op=101 in world.js room packs
+      const op = r.readU8();
+      if (op !== 101) return;
+      const len = r.readU16();
+      if (len >= 0 && r.pos + len <= r.bytes.length) r.seek(r.pos + len);
+    }
+
+    function parseRoomEntities(roomQ) {
+      const spec = ROOM_SPECS[roomQ];
+      const out = [];
+      if (packs.hasPack(spec.entityPack)) {
+        const bytes = packs.openPackEntry(spec.entityPack, 0);
+        if (bytes && bytes.length > 0) {
+          const r = new LeReader(bytes);
+          let guard = 0;
+          while (!r.eof() && guard++ < 5000) {
+            const op = r.readU8();
+            if (op === 101) {
+              r.seek(r.pos - 1);
+              try {
+                const start = r.pos;
+                skipScriptBlock(r);
+                if (r.pos <= start) break;
+              } catch { break; }
+              continue;
+            }
+            if (r.pos + 8 > r.bytes.length) break;
+            const id = r.readI16() + 10000;
+            const x = r.readI16();
+            const y = r.readI16();
+            const nParams = r.readI16();
+            if (nParams < 0 || nParams > 128 || r.pos + nParams * 2 > r.bytes.length) break;
+            for (let i = 0; i < nParams; i++) r.readI16();
+            const kind = op === 4 ? "npc" : (op === 5 || op === 8 || op === 11 ? "door" : "other");
+            out.push({
+              id: `e${id}`,
+              rawId: id,
+              op,
+              kind,
+              label: `${OP_NAMES[op] || `op${op}`} #${id}`,
+              x,
+              y,
+              origX: x,
+              origY: y,
+              w: op === 4 ? 18 : 16,
+              h: op === 4 ? 28 : 16,
+              solidTiles: [],
+              img: null,
+            });
+          }
+        }
+      }
+      for (const c of (CUSTOM_BY_ROOM[roomQ] || [])) {
+        out.push({
+          ...c,
+          origX: c.x,
+          origY: c.y,
+        });
+      }
+      const roomOv = overrides[roomQ] || {};
+      for (const ent of out) {
+        if (roomOv[ent.id]) {
+          ent.x = roomOv[ent.id].x;
+          ent.y = roomOv[ent.id].y;
+        }
+      }
+      return out;
+    }
+
+    function ensureImg(src) {
+      if (!src) return null;
+      if (imgCache.has(src)) return imgCache.get(src);
+      const im = new Image();
+      im.onload = () => draw();
+      im.src = src;
+      imgCache.set(src, im);
+      return im;
+    }
+
+    function bakeLayers() {
+      baseBuffer.width = tilemap.pixelW;
+      baseBuffer.height = tilemap.pixelH;
+      const bctx = baseBuffer.getContext("2d");
+      bctx.clearRect(0, 0, baseBuffer.width, baseBuffer.height);
+      for (let ty = 0; ty < tilemap.h; ty++) {
+        for (let tx = 0; tx < tilemap.w; tx++) {
+          tilemap.drawLayerCell(bctx, 0, tx, ty, 0, 0);
+        }
+      }
+
+      overlayBuffer.width = tilemap.pixelW;
+      overlayBuffer.height = tilemap.pixelH;
+      const octx = overlayBuffer.getContext("2d");
+      octx.clearRect(0, 0, overlayBuffer.width, overlayBuffer.height);
+      if (tilemap.hasOverlay) {
+        for (let ty = 0; ty < tilemap.h; ty++) {
+          for (let tx = 0; tx < tilemap.w; tx++) {
+            tilemap.drawLayerCell(octx, 1, tx, ty, 0, 0);
+          }
+        }
+      }
+    }
+
+    function applyZoom() {
+      canvas.style.width = `${Math.round(tilemap.pixelW * zoom)}px`;
+      canvas.style.height = `${Math.round(tilemap.pixelH * zoom)}px`;
+      document.getElementById("zoomLabel").textContent = `${zoom.toFixed(1)}×`;
+    }
+
+    function draw() {
+      if (!tilemap || !tilemap.w) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (document.getElementById("chkBase").checked) {
+        ctx.drawImage(baseBuffer, 0, 0);
+      }
+      if (document.getElementById("chkOverlay").checked && tilemap.hasOverlay) {
+        ctx.drawImage(overlayBuffer, 0, 0);
+      }
+      if (document.getElementById("chkCustom").checked) {
+        for (const e of entities) {
+          if (e.img) {
+            const im = ensureImg(e.img);
+            if (im && im.complete && im.naturalWidth > 0) {
+              ctx.drawImage(im, e.x, e.y, e.w, e.h);
+            } else {
+              ctx.fillStyle = "rgba(244,114,182,0.35)";
+              ctx.fillRect(e.x, e.y, e.w, e.h);
+            }
+            ctx.strokeStyle = e.id === selectedId ? "#ffffff" : "#f472b6";
+            ctx.lineWidth = e.id === selectedId ? 2 : 1;
+            ctx.strokeRect(e.x + 0.5, e.y + 0.5, e.w - 1, e.h - 1);
+          }
+        }
+      }
+      if (document.getElementById("chkColl").checked && tilemap.coll) {
+        ctx.fillStyle = "rgba(248,113,113,0.34)";
+        for (let ty = 0; ty < tilemap.h; ty++) {
+          for (let tx = 0; tx < tilemap.w; tx++) {
+            if (tilemap.coll[ty * tilemap.w + tx] & 1) {
+              ctx.fillRect(tx * TILE_SIZE, ty * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+            }
+          }
+        }
+        // Custom hardcoded solid tiles in room 5
+        if (document.getElementById("chkCustom").checked) {
+          ctx.fillStyle = "rgba(244,114,182,0.45)";
+          for (const e of entities) {
+            for (const [tx, ty] of (e.solidTiles || [])) {
+              ctx.fillRect(tx * TILE_SIZE, ty * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+            }
+          }
+        }
+      }
+      if (document.getElementById("chkGrid").checked) {
+        ctx.strokeStyle = "rgba(148,163,184,0.28)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let x = 0; x <= tilemap.pixelW; x += TILE_SIZE) {
+          ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, tilemap.pixelH);
+        }
+        for (let y = 0; y <= tilemap.pixelH; y += TILE_SIZE) {
+          ctx.moveTo(0, y + 0.5); ctx.lineTo(tilemap.pixelW, y + 0.5);
+        }
+        ctx.stroke();
+      }
+
+      const showNpc = document.getElementById("chkNpc").checked;
+      const showOther = document.getElementById("chkOther").checked;
+      const showCustom = document.getElementById("chkCustom").checked;
+      for (const e of entities) {
+        if (e.kind === "npc" && !showNpc) continue;
+        if ((e.kind === "door" || e.kind === "other") && !showOther) continue;
+        if (e.kind === "custom" && !showCustom) continue;
+        const isSel = e.id === selectedId;
+        if (!e.img) {
+          const color = e.kind === "npc" ? "#38bdf8" : (e.kind === "door" ? "#4ade80" : "#fbbf24");
+          ctx.fillStyle = color;
+          ctx.globalAlpha = isSel ? 0.9 : 0.6;
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, isSel ? 7 : 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = isSel ? "#ffffff" : "#0b1117";
+          ctx.lineWidth = isSel ? 2 : 1;
+          ctx.stroke();
+        }
+        if (isSel || e.kind === "npc" || e.kind === "custom") {
+          ctx.font = "10px ui-monospace, monospace";
+          const txt = e.label.replace(" (hardcoded)", "").replace(" (hardcoded sprite!)", "");
+          const tw = ctx.measureText(txt).width;
+          ctx.fillStyle = "rgba(10,15,20,0.82)";
+          ctx.fillRect(e.x - 2, e.y - 14, tw + 6, 12);
+          ctx.fillStyle = e.kind === "npc" ? "#7dd3fc" : (e.kind === "custom" ? "#f9a8d4" : "#86efac");
+          ctx.fillText(txt, e.x + 1, e.y - 5);
+        }
+      }
+    }
+
+    function syncSelectedUI() {
+      const e = entities.find((x) => x.id === selectedId);
+      ["selName", "selX", "selY", "selTx", "selTy"].forEach((id) => {
+        document.getElementById(id).disabled = !e;
+      });
+      if (!e) {
+        document.getElementById("selName").value = "";
+        document.getElementById("selX").value = "";
+        document.getElementById("selY").value = "";
+        document.getElementById("selTx").value = "";
+        document.getElementById("selTy").value = "";
+        return;
+      }
+      document.getElementById("selName").value = e.label;
+      document.getElementById("selX").value = Math.round(e.x);
+      document.getElementById("selY").value = Math.round(e.y);
+      document.getElementById("selTx").value = Math.floor(e.x / TILE_SIZE);
+      document.getElementById("selTy").value = Math.floor(e.y / TILE_SIZE);
+    }
+
+    function renderEntityList() {
+      const list = document.getElementById("entityList");
+      document.getElementById("entCountHeading").textContent = `Thực thể trong phòng (${entities.length})`;
+      list.innerHTML = entities.map((e) => {
+        const tagCls = e.kind === "npc" ? "tag-npc" : (e.kind === "door" ? "tag-door" : (e.kind === "custom" ? "tag-custom" : "tag-other"));
+        return `<div class="ent-row ${e.id === selectedId ? "selected" : ""}" data-id="${e.id}">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${e.label}</span>
+          <span class="tag ${tagCls}">${e.kind.toUpperCase()}</span>
+        </div>`;
+      }).join("");
+      list.querySelectorAll(".ent-row").forEach((row) => {
+        row.addEventListener("click", () => {
+          selectedId = row.dataset.id;
+          syncSelectedUI();
+          renderEntityList();
+          draw();
+          const e = entities.find((x) => x.id === selectedId);
+          if (e) {
+            const wrap = document.getElementById("canvasWrap");
+            wrap.scrollTo({
+              left: Math.max(0, e.x * zoom - wrap.clientWidth / 2),
+              top: Math.max(0, e.y * zoom - wrap.clientHeight / 2),
+              behavior: "smooth",
+            });
+          }
+        });
+      });
+    }
+
+    function loadRoom(roomQ) {
+      currentRoom = roomQ;
+      selectedId = null;
+      const ok = tilemap.loadRoom(roomQ, 0, 0, 11);
+      if (!ok) { setStatus(`Không nạp được roomQ=${roomQ}`); return; }
+      canvas.width = tilemap.pixelW;
+      canvas.height = tilemap.pixelH;
+      bakeLayers();
+      entities = parseRoomEntities(roomQ);
+      const spec = ROOM_SPECS[roomQ];
+      document.getElementById("roomMeta").innerHTML =
+        `Room <code>${roomQ}</code> · <strong>${spec.name}</strong> · <code>${tilemap.w}×${tilemap.h}</code> tile (<code>${tilemap.pixelW}×${tilemap.pixelH}px</code>) · Overlay: <code>${tilemap.hasOverlay ? "YES" : "NO"}</code>`;
+      document.querySelectorAll(".room-btn").forEach((b) => b.classList.toggle("active", Number(b.dataset.room) === roomQ));
+      const npcCount = entities.filter((e) => e.kind === "npc").length;
+      const customCount = entities.filter((e) => e.kind === "custom").length;
+      setStatus(`Đã nạp ${spec.name}: ${entities.length} đối tượng (${npcCount} NPC, ${customCount} custom hardcode).`);
+      applyZoom();
+      syncSelectedUI();
+      renderEntityList();
+      draw();
+    }
+
+    function saveOverride(e) {
+      if (!overrides[currentRoom]) overrides[currentRoom] = {};
+      overrides[currentRoom][e.id] = { label: e.label, kind: e.kind, x: Math.round(e.x), y: Math.round(e.y), tx: Math.floor(e.x / TILE_SIZE), ty: Math.floor(e.y / TILE_SIZE) };
+      localStorage.setItem(STORE_KEY, JSON.stringify(overrides));
+    }
+
+    function canvasPoint(ev) {
+      const r = canvas.getBoundingClientRect();
+      return {
+        x: (ev.clientX - r.left) / r.width * tilemap.pixelW,
+        y: (ev.clientY - r.top) / r.height * tilemap.pixelH,
+      };
+    }
+
+    canvas.addEventListener("pointerdown", (ev) => {
+      const pt = canvasPoint(ev);
+      const hit = [...entities].reverse().find((e) => {
+        if (e.img) return pt.x >= e.x && pt.x <= e.x + e.w && pt.y >= e.y && pt.y <= e.y + e.h;
+        return Math.hypot(pt.x - e.x, pt.y - e.y) <= 10;
+      });
+      if (hit) {
+        selectedId = hit.id;
+        dragState = { ent: hit, dx: pt.x - hit.x, dy: pt.y - hit.y };
+        canvas.setPointerCapture(ev.pointerId);
+        syncSelectedUI();
+        renderEntityList();
+        draw();
+      } else {
+        selectedId = null;
+        syncSelectedUI();
+        renderEntityList();
+        draw();
+      }
+    });
+
+    canvas.addEventListener("pointermove", (ev) => {
+      const pt = canvasPoint(ev);
+      document.getElementById("cursorCoord").textContent = `x:${Math.round(pt.x)} y:${Math.round(pt.y)} · tile (${Math.floor(pt.x / TILE_SIZE)}, ${Math.floor(pt.y / TILE_SIZE)})`;
+      if (!dragState) return;
+      dragState.ent.x = Math.max(0, Math.min(tilemap.pixelW - 8, Math.round(pt.x - dragState.dx)));
+      dragState.ent.y = Math.max(0, Math.min(tilemap.pixelH - 8, Math.round(pt.y - dragState.dy)));
+      syncSelectedUI();
+      draw();
+    });
+
+    canvas.addEventListener("pointerup", () => {
+      if (!dragState) return;
+      saveOverride(dragState.ent);
+      setStatus(`Đã dời ${dragState.ent.label} -> (${Math.round(dragState.ent.x)}, ${Math.round(dragState.ent.y)}).`);
+      dragState = null;
+    });
+
+    ["selX", "selY", "selTx", "selTy"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", () => {
+        const e = entities.find((x) => x.id === selectedId);
+        if (!e) return;
+        const v = Number(document.getElementById(id).value);
+        if (!Number.isFinite(v)) return;
+        if (id === "selX") e.x = v;
+        else if (id === "selY") e.y = v;
+        else if (id === "selTx") e.x = v * TILE_SIZE;
+        else if (id === "selTy") e.y = v * TILE_SIZE;
+        saveOverride(e);
+        syncSelectedUI();
+        draw();
+      });
+    });
+
+    ["chkBase", "chkOverlay", "chkGrid", "chkColl", "chkCustom", "chkNpc", "chkOther"].forEach((id) => {
+      document.getElementById(id).addEventListener("change", draw);
+    });
+
+    document.getElementById("zoomIn").onclick = () => { zoom = Math.min(3, +(zoom + 0.25).toFixed(2)); applyZoom(); };
+    document.getElementById("zoomOut").onclick = () => { zoom = Math.max(0.25, +(zoom - 0.25).toFixed(2)); applyZoom(); };
+    document.getElementById("zoomFit").onclick = () => {
+      const wrap = document.getElementById("canvasWrap");
+      zoom = Math.max(0.25, Math.min(2, +((wrap.clientWidth - 36) / tilemap.pixelW).toFixed(2)));
+      applyZoom();
+    };
+
+    document.getElementById("btnResetRoom").onclick = () => {
+      delete overrides[currentRoom];
+      localStorage.setItem(STORE_KEY, JSON.stringify(overrides));
+      loadRoom(currentRoom);
+    };
+
+    document.getElementById("btnExport").onclick = () => {
+      const payload = { schema: "huhs-map-inspector-overrides", version: 1, overrides };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "huhs-room-overrides.json";
+      a.click();
+      URL.revokeObjectURL(url);
+      setStatus("Đã xuất huhs-room-overrides.json.");
+    };
+
+    async function boot() {
+      const mResp = await fetch("../../assets/bin/manifest.json");
+      const manifest = await mResp.json();
+      const fileByteMap = {};
+      await Promise.all((manifest.files || []).map(async (fn) => {
+        const r = await fetch(`../../assets/bin/${fn}`);
+        fileByteMap[`assets/bin/${fn}`] = new Uint8Array(await r.arrayBuffer());
+      }));
+      packs = new PackStore();
+      packs.loadFromMap(manifest, fileByteMap);
+      tilemap = new TilemapEngine(packs);
+      tilemap.init();
+
+      const roomList = document.getElementById("roomList");
+      for (let q = 1; q <= 9; q++) {
+        const spec = ROOM_SPECS[q];
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "room-btn";
+        b.dataset.room = q;
+        b.innerHTML = `<span>${q}. ${spec.name}</span><small>${spec.entityPack}</small>`;
+        b.onclick = () => loadRoom(q);
+        roomList.append(b);
+      }
+      loadRoom(5);
+    }
+
+    boot().catch((err) => setStatus(`Lỗi nạp dữ liệu: ${err.message}`));
+  </script>
+</body>
+</html>
