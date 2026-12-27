@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>HUHS Feature Map · Debug</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f151b;
+      --panel: #16202a;
+      --panel2: #1c2834;
+      --line: #2d3d4d;
+      --ink: #eaf0f6;
+      --muted: #9eb0c2;
+      --accent: #70d6b0;
+      --blue: #7dd3fc;
+      --code-bg: #0c1218;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 14px/1.6 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 20px;
+      background: rgba(15, 21, 27, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+    }
+    .left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 17px; }
+    .baseline {
+      font-size: 12px;
+      color: var(--accent);
+      background: #14322a;
+      border: 1px solid #26594a;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .nav-links { display: flex; gap: 8px; align-items: center; }
+    .btn {
+      color: var(--ink);
+      text-decoration: none;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 13px;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .layout {
+      display: grid;
+      grid-template-columns: 280px minmax(0, 1fr);
+      min-height: calc(100vh - 58px);
+    }
+    aside {
+      border-right: 1px solid var(--line);
+      padding: 14px;
+      background: var(--panel);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    input[type="search"] {
+      width: 100%;
+      background: var(--code-bg);
+      border: 1px solid var(--line);
+      color: var(--ink);
+      padding: 9px 11px;
+      border-radius: 8px;
+      font: inherit;
+      font-size: 13px;
+    }
+    input[type="search"]:focus { outline: none; border-color: var(--accent); }
+    .doc-list { display: flex; flex-direction: column; gap: 4px; }
+    .doc-item {
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 9px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+      font: inherit;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+    .doc-item:hover { background: var(--panel2); color: var(--ink); }
+    .doc-item.active {
+      background: #17302a;
+      border-color: #2c6756;
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .doc-item small {
+      display: block;
+      font-size: 11px;
+      opacity: 0.78;
+      margin-top: 2px;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+    }
+    main {
+      padding: 24px 28px 56px;
+      max-width: 980px;
+      width: 100%;
+    }
+    .empty { color: var(--muted); padding: 24px 0; }
+    article h1 { font-size: 26px; margin: 0 0 12px; letter-spacing: -0.02em; }
+    article h2 {
+      font-size: 18px;
+      margin: 26px 0 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--line);
+      color: var(--accent);
+    }
+    article h3 { font-size: 15px; margin: 18px 0 8px; color: var(--blue); }
+    article p { margin: 8px 0 12px; color: #dbe6f2; }
+    article ul, article ol { margin: 8px 0 14px; padding-left: 22px; color: #dbe6f2; }
+    article li { margin: 4px 0; }
+    article a { color: var(--blue); text-decoration: none; border-bottom: 1px dotted rgba(125,211,252,0.5); cursor: pointer; }
+    article a:hover { color: var(--accent); border-bottom-color: var(--accent); }
+    article code {
+      background: var(--code-bg);
+      border: 1px solid #263442;
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 12.5px;
+      color: #f0f6fc;
+    }
+    article pre {
+      background: var(--code-bg);
+      border: 1px solid var(--line);
+      padding: 12px 14px;
+      border-radius: 9px;
+      overflow-x: auto;
+    }
+    article pre code { background: none; border: none; padding: 0; font-size: 12.5px; }
+    .table-wrap { overflow-x: auto; margin: 12px 0 18px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    th, td {
+      padding: 9px 11px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: var(--panel2); color: var(--ink); font-weight: 650; }
+    tr:last-child td { border-bottom: none; }
+    .meta-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    @media (max-width: 820px) {
+      .layout { grid-template-columns: 1fr; }
+      aside { border-right: none; border-bottom: 1px solid var(--line); }
+      .doc-list { flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
+      .doc-item { white-space: nowrap; }
+      main { padding: 18px 16px 40px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="left">
+      <h1>Feature Map</h1>
+      <span class="baseline" id="baselineBadge">origin/main</span>
+    </div>
+    <div class="nav-links">
+      <a class="btn" href="../">← Debug Hub</a>
+      <a class="btn" href="../../">Mở game</a>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <input id="search" type="search" placeholder="Tìm tính năng, phím tắt, selector...">
+      <div class="doc-list" id="docList"></div>
+    </aside>
+    <main>
+      <div class="meta-bar">
+        <span id="docFile"></span>
+        <span id="matchCount"></span>
+      </div>
+      <article id="viewer"><p class="empty">Đang tải dữ liệu feature map...</p></article>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+      let allDocs = [];
+      let activeId = "readme";
+
+      const esc = (s) => s
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+      function inlineMd(text) {
+        const codes = [];
+        let out = text.replace(/`([^`]+)`/g, (_, c) => {
+          codes.push(`<code>${esc(c)}</code>`);
+          return `\u0000CODE${codes.length - 1}\u0000`;
+        });
+        out = esc(out);
+        out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, href) => {
+          if (href.endsWith(".md") && !href.startsWith("http") && !href.startsWith("..")) {
+            const targetId = href.replace("./", "").replace(".md", "").toLowerCase();
+            return `<a href="#${targetId}" data-doc="${targetId}">${label}</a>`;
+          }
+          if (href.startsWith("http")) {
+            return `<a href="${href}" target="_blank" rel="noopener">${label}</a>`;
+          }
+          return `<span>${label}</span>`;
+        });
+        out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+        out = out.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+        out = out.replace(/\u0000CODE(\d+)\u0000/g, (_, i) => codes[Number(i)]);
+        return out;
+      }
+
+      function renderMarkdown(md) {
+        const lines = md.replace(/\r\n/g, "\n").split("\n");
+        const html = [];
+        let i = 0;
+        let inList = null;
+
+        const closeList = () => {
+          if (inList) {
+            html.push(`</${inList}>`);
+            inList = null;
+          }
+        };
+
+        while (i < lines.length) {
+          const line = lines[i];
+
+          if (line.trim().startsWith("```")) {
+            closeList();
+            const codeLines = [];
+            i++;
+            while (i < lines.length && !lines[i].trim().startsWith("```")) {
+              codeLines.push(esc(lines[i]));
+              i++;
+            }
+            html.push(`<pre><code>${codeLines.join("\n")}</code></pre>`);
+            i++;
+            continue;
+          }
+
+          if (line.trim().startsWith("|") && i + 1 < lines.length && /^\s*\|[\s:-]+\|/.test(lines[i + 1])) {
+            closeList();
+            const parseRow = (r) => r.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+            const headers = parseRow(line);
+            i += 2;
+            const rows = [];
+            while (i < lines.length && lines[i].trim().startsWith("|")) {
+              rows.push(parseRow(lines[i]));
+              i++;
+            }
+            html.push(`<div class="table-wrap"><table><thead><tr>${headers.map((h) => `<th>${inlineMd(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${inlineMd(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
+            continue;
+          }
+
+          const heading = line.match(/^(#{1,3})\s+(.*)$/);
+          if (heading) {
+            closeList();
+            const lvl = heading[1].length;
+            html.push(`<h${lvl}>${inlineMd(heading[2])}</h${lvl}>`);
+            i++;
+            continue;
+          }
+
+          const ul = line.match(/^\s*[-*]\s+(.*)$/);
+          if (ul) {
+            if (inList !== "ul") { closeList(); html.push("<ul>"); inList = "ul"; }
+            html.push(`<li>${inlineMd(ul[1])}</li>`);
+            i++;
+            continue;
+          }
+
+          const ol = line.match(/^\s*\d+\.\s+(.*)$/);
+          if (ol) {
+            if (inList !== "ol") { closeList(); html.push("<ol>"); inList = "ol"; }
+            html.push(`<li>${inlineMd(ol[1])}</li>`);
+            i++;
+            continue;
+          }
+
+          if (!line.trim()) {
+            closeList();
+            i++;
+            continue;
+          }
+
+          closeList();
+          html.push(`<p>${inlineMd(line)}</p>`);
+          i++;
+        }
+        closeList();
+        return html.join("\n");
+      }
+
+      function renderSidebar(filterText = "") {
+        const q = filterText.trim().toLowerCase();
+        const filtered = q
+          ? allDocs.filter((d) => d.title.toLowerCase().includes(q) || d.content.toLowerCase().includes(q) || d.file.toLowerCase().includes(q))
+          : allDocs;
+
+        document.getElementById("matchCount").textContent = q ? `${filtered.length}/${allDocs.length} tài liệu khớp` : `${allDocs.length} tài liệu`;
+
+        const list = document.getElementById("docList");
+        if (!filtered.length) {
+          list.innerHTML = `<div class="empty">Không tìm thấy kết quả cho "${esc(filterText)}".</div>`;
+          return;
+        }
+        list.innerHTML = filtered.map((d) => `
+          <button class="doc-item ${d.id === activeId ? "active" : ""}" data-id="${d.id}" type="button">
+            ${esc(d.title.replace("High School Hook Ups Web — ", ""))}
+            <small>${esc(d.file)}</small>
+          </button>
+        `).join("");
+
+        list.querySelectorAll(".doc-item").forEach((btn) => {
+          btn.addEventListener("click", () => selectDoc(btn.dataset.id));
+        });
+      }
+
+      function selectDoc(id) {
+        const doc = allDocs.find((d) => d.id === id) || allDocs[0];
+        if (!doc) return;
+        activeId = doc.id;
+        location.hash = doc.id;
+        document.getElementById("docFile").textContent = doc.file;
+        const viewer = document.getElementById("viewer");
+        viewer.innerHTML = renderMarkdown(doc.content);
+        viewer.querySelectorAll("a[data-doc]").forEach((a) => {
+          a.addEventListener("click", (e) => {
+            e.preventDefault();
+            selectDoc(a.dataset.doc);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          });
+        });
+        renderSidebar(document.getElementById("search").value);
+      }
+
+      async function boot() {
+        const res = await fetch("data.json");
+        const data = await res.json();
+        allDocs = data.docs || [];
+        document.getElementById("baselineBadge").textContent = data.baseline || "origin/main";
+        const initial = location.hash ? location.hash.slice(1).toLowerCase() : "readme";
+        selectDoc(initial);
+      }
+
+      document.getElementById("search").addEventListener("input", (e) => {
+        renderSidebar(e.target.value);
+      });
+
+      boot().catch((err) => {
+        document.getElementById("viewer").innerHTML = `<p class="empty">Không tải được dữ liệu: ${esc(err.message)}</p>`;
+      });
+    })();
+  </script>
+</body>
+</html>
