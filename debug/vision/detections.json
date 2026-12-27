@@ -1,0 +1,88 @@
+{
+  "engine": "Template matching (Node.js local prototype, zero cloud calls)",
+  "tests": {
+    "passed": 5,
+    "total": 5
+  },
+  "samples": [
+    {
+      "id": "campus-building",
+      "title": "Campus \u00b7 Building & Student NPC",
+      "image": "assets/campus-building.png",
+      "overlayImage": "assets/detected-overlay.png",
+      "width": 900,
+      "height": 700,
+      "detections": [
+        {
+          "label": "Student NPC (sample outfit)",
+          "category": "npc",
+          "confidence": 1.0,
+          "box": {
+            "x": 414,
+            "y": 348,
+            "width": 42,
+            "height": 128
+          },
+          "template": "student-character-sample"
+        },
+        {
+          "label": "Foreign Language Building",
+          "category": "building",
+          "confidence": 0.8002,
+          "box": {
+            "x": 308,
+            "y": 146,
+            "width": 288,
+            "height": 260
+          },
+          "template": "foreign-language-building"
+        }
+      ]
+    },
+    {
+      "id": "campus-gate",
+      "title": "Campus Gate \u00b7 Guard NPC",
+      "image": "assets/campus-gate-reference.png",
+      "overlayImage": null,
+      "width": 800,
+      "height": 480,
+      "detections": [
+        {
+          "label": "Campus Gate Guard",
+          "category": "npc",
+          "confidence": 0.9953,
+          "box": {
+            "x": 187,
+            "y": 289,
+            "width": 48,
+            "height": 96
+          },
+          "template": "campus-gate-guard"
+        }
+      ]
+    }
+  ],
+  "templates": [
+    {
+      "name": "foreign-language-building",
+      "category": "building",
+      "label": "Foreign Language Building",
+      "file": "assets/templates/fl-building.png",
+      "threshold": 0.225
+    },
+    {
+      "name": "campus-gate-guard",
+      "category": "npc",
+      "label": "Campus Gate Guard",
+      "file": "assets/templates/gate-guard.png",
+      "threshold": 0.12
+    },
+    {
+      "name": "student-character-sample",
+      "category": "npc",
+      "label": "Student NPC (sample outfit)",
+      "file": "assets/templates/student-npc.png",
+      "threshold": 0.12
+    }
+  ]
+}
