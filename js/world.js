@@ -1261,7 +1261,7 @@ export class SaveManager {
     }
   }
 
-  static persist(save, full = true) {
+  static persist(save, full = true, resetProgress = false) {
     try {
       const current = SaveManager.load();
       if (!full) {
@@ -1271,13 +1271,28 @@ export class SaveManager {
         current.tipsOff = !!save.tipsOff;
         current.audioAnimSetting = save.audioAnimSetting | 0;
         current.hasSavedGame = !!save.hasSavedGame;
-        current.playTimeMs = Number.isFinite(save.playTimeMs) && save.playTimeMs >= 0 ? save.playTimeMs : current.playTimeMs;
+        current.minigamesMask = resetProgress
+          ? save.minigamesMask >>> 0
+          : ((current.minigamesMask | 0) | (save.minigamesMask | 0)) >>> 0;
+        current.achievementsMask = resetProgress
+          ? save.achievementsMask >>> 0
+          : ((current.achievementsMask | 0) | (save.achievementsMask | 0)) >>> 0;
+        current.playTimeMs = Math.max(
+          current.playTimeMs,
+          Number.isFinite(save.playTimeMs) && save.playTimeMs >= 0 ? save.playTimeMs : 0,
+        );
         globalThis.localStorage?.setItem(SAVE_STORAGE_KEY, JSON.stringify(current));
         return true;
       }
       save.version = SAVE_VERSION;
       if (save.gender < 0 || save.gender >= PLAYABLE_CHAR_COUNT) return false;
       save.highestChapter = save.maxChapterUnlocked | 0;
+      if (!resetProgress) {
+        save.minigamesMask = ((current.minigamesMask | 0) | (save.minigamesMask | 0)) >>> 0;
+        save.achievementsMask = ((current.achievementsMask | 0) | (save.achievementsMask | 0)) >>> 0;
+      }
+      save.playTimeMs = Math.max(current.playTimeMs,
+        Number.isFinite(save.playTimeMs) && save.playTimeMs >= 0 ? save.playTimeMs : 0);
       globalThis.localStorage?.setItem(SAVE_STORAGE_KEY, JSON.stringify(save));
       return true;
     } catch {
@@ -1307,7 +1322,7 @@ export class SaveManager {
     fresh.vibrationOn = keepVib;
     fresh.tipsOff = keepTips;
     fresh.playTimeMs = Number.isFinite(keepPlayTimeMs) && keepPlayTimeMs >= 0 ? keepPlayTimeMs : 0;
-    SaveManager.persist(fresh, true);
+    SaveManager.persist(fresh, true, true);
     return fresh;
   }
 
@@ -2728,6 +2743,14 @@ export class WorldEngine {
     return null;
   }
 
+  _setBodyAnim(e, anim, restart = false) {
+    if (!restart && e.bodyAnim === anim) return;
+    e.bodyAnim = anim;
+    e.bodyFrame = 0;
+    e.bodyTimerMs = 0;
+    e.bodyFinished = false;
+  }
+
   _tickAnim(e, dtMs, spr) {
     if (e.bodyFinished || !spr) return;
     const dur = getAnimDurationMs(spr, e.bodyAnim, e.bodyFrame);
@@ -2831,7 +2854,7 @@ export class WorldEngine {
             e.c[0] = e.c[2] + (e.c[4] << 8);
             e.c[1] = e.c[3] + (e.c[5] << 8);
             e.c[10] = 0; e.c[9] = 1; e.c[6] = 0; e.c[7] = 800;
-            e.bodyAnim = 2; e.bodyLoops = 1; e.bodyFinished = false;
+            this._setBodyAnim(e, 2, true); e.bodyLoops = 1;
           }
         }
         break;
@@ -2847,11 +2870,8 @@ export class WorldEngine {
     if (e.c[5] === 0) {
       if (inRange && this.reputation.level >= e.c[4] && e.c[2] !== 1) {
         e.c[5] = 1;
-        e.bodyAnim = e.c[0];
+        this._setBodyAnim(e, e.c[0], true);
         e.bodyLoops = 1;
-        e.bodyFrame = 0;
-        e.bodyTimerMs = 0;
-        e.bodyFinished = false;
         this.armTrigger(e);
         gc?.audio?.play(11, false);
       }
@@ -2875,7 +2895,7 @@ export class WorldEngine {
       switch (e.c[9]) {
         case 0:
           if (e.c[13] === 1 && this.player && fastHypotQ8(e.xQ8, e.yQ8, this.player.xQ8, this.player.yQ8) > 11520) {
-            e.bodyAnim = e.c[0];
+            this._setBodyAnim(e, e.c[0], true);
             e.bodyLoops = -1;
             e.c[13] = 0;
           }
@@ -3606,7 +3626,7 @@ export class WorldEngine {
       gc.audio?.play(9, false);
       grp = ent.c[0]; idx = ent.c[1];
       if (this.collectibleCaps[grp]?.[8] === 1) {
-        ent.bodyAnim = ent.c[3];
+        this._setBodyAnim(ent, ent.c[3]);
         ent.c[7] = 1;
       } else {
         ent.hidden = true;
@@ -3777,21 +3797,21 @@ export class WorldEngine {
   setNpcAiState(npc, newState) {
     if (!npc || npc.c.length < 27 || npc.c[9] === newState) return;
     if (newState === 0 || newState === 5) {
-      npc.bodyAnim = npc.c[12]; npc.bodyLoops = -1; npc.bodyFrame = 0; npc.bodyTimerMs = 0; npc.bodyFinished = false;
+      this._setBodyAnim(npc, npc.c[12], true); npc.bodyLoops = -1;
     } else if (newState === 3) {
       const wp = this.findById(npc.c[15]);
       if (wp) {
         npc.c[16] = wp.c[3 + 4 * npc.c[14]];
-        npc.bodyAnim = wp.c[2 + 4 * npc.c[14]];
-        npc.bodyLoops = -1; npc.bodyFrame = 0; npc.bodyTimerMs = 0; npc.bodyFinished = false;
+        this._setBodyAnim(npc, wp.c[2 + 4 * npc.c[14]], true);
+        npc.bodyLoops = -1;
       }
     } else if (newState === 4) {
       for (let i = 0; i < POI_LOCK_CAP; i++) {
         if (this.poiLocks[i] === -1) { this.poiLocks[i] = npc.c[15]; break; }
       }
-      npc.bodyAnim = npc.c[12]; npc.bodyLoops = -1;
+      this._setBodyAnim(npc, npc.c[12], true); npc.bodyLoops = -1;
     } else if (newState === 6) {
-      npc.bodyAnim = 0; npc.bodyLoops = 5; npc.bodyFrame = 0; npc.bodyTimerMs = 0; npc.bodyFinished = false;
+      this._setBodyAnim(npc, 0, true); npc.bodyLoops = 5;
     }
     npc.c[26] = npc.c[9];
     npc.c[9] = newState;
